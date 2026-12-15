@@ -85,7 +85,7 @@ Creates a new user account, hashes the password with `bcrypt`, creates a session
 - **Validation:**
   - `name`: required string, 2–100 chars.
   - `email`: required valid email, normalized (lowercase + trimmed).
-  - `password`: required string, min 8 chars (max 72 bytes for bcrypt).
+  - `password`: required string, min 8 chars (max 72 bytes for bcrypt); supports strong passphrases (`12+` chars) as well as mixed-character passwords (`8+` chars with uppercase and number).
 
 **Request:**
 ```json
@@ -179,7 +179,7 @@ Returns the currently authenticated user's profile (used on page reload to resto
 ### `PATCH /api/v1/users/me`
 Updates permitted personal details for the authenticated user (FR16).
 - **Auth & Ownership:** Required (`req.user.id` only)
-- **Validation:** `name` (optional, 2–100 chars). *(Email/password change flows can be added separately with current-password verification.)*
+- **Validation:** `name` (optional, 2–100 chars). *(Email changes are deferred or require re-verification; password updates use `/users/me/password` below.)*
 
 **Request:**
 ```json
@@ -204,8 +204,35 @@ Updates permitted personal details for the authenticated user (FR16).
 
 ---
 
+### `PATCH /api/v1/users/me/password`
+Changes the authenticated user's password after verifying their current password, and revokes all other active sessions in `sessions`.
+- **Auth & Ownership:** Required (`req.user.id` only)
+- **Validation:**
+  - `currentPassword`: required non-empty string (verified via `bcrypt.compare`; returns `401` if incorrect).
+  - `newPassword`: required string, min 8 chars (max 72 bytes), supporting strong passphrases; must differ from `currentPassword`.
+  - `confirmPassword`: must match `newPassword`.
+- **Session Behaviour:** Updates `users.password_hash` and sets `revoked_at = NOW()` on all other active `sessions` for `req.user.id` (optionally rotating the current session).
+
+**Request:**
+```json
+{
+  "currentPassword": "OldPassword123!",
+  "newPassword": "correct horse battery staple",
+  "confirmPassword": "correct horse battery staple"
+}
+```
+**Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": { "message": "Password updated. Other active sessions have been revoked." }
+}
+```
+
+---
+
 ### `GET /api/v1/dashboard`
-Returns wardrobe summary counts, category breakdown, recently added clothing items, and recent saved outfits (FR13, FR14, FR15).
+Returns wardrobe summary counts, category breakdown, recently added clothing items, favourite pieces, and recent saved outfits (FR13, FR14, FR15).
 - **Auth & Ownership:** Required (`user_id = req.user.id`)
 - **Response (`200 OK`):**
 ```json
@@ -215,6 +242,7 @@ Returns wardrobe summary counts, category breakdown, recently added clothing ite
     "stats": {
       "totalClothingItems": 18,
       "totalOutfits": 5,
+      "totalFavourites": 4,
       "byCategory": {
         "tops": 6,
         "bottoms": 5,
@@ -229,15 +257,20 @@ Returns wardrobe summary counts, category breakdown, recently added clothing ite
         "category": "tops",
         "color": "ivory",
         "fit": "regular",
+        "season": "all_season",
+        "isFavourite": true,
         "imageUrl": "https://res.cloudinary.com/.../signed-url",
         "createdAt": "2026-12-15T00:10:00.000Z"
       }
     ],
+    "favouriteClothing": [],
     "recentOutfits": [
       {
         "id": "f9999999-0000-4000-8000-000000000001",
         "name": "Campus Casual",
         "occasion": "casual",
+        "season": "all_season",
+        "isFavourite": true,
         "itemCount": 2,
         "createdAt": "2026-12-15T00:20:00.000Z"
       }
@@ -254,13 +287,17 @@ Returns wardrobe summary counts, category breakdown, recently added clothing ite
 Lists the authenticated user's clothing items with search, filtering, sorting, and pagination.
 - **Auth & Ownership:** Required (`user_id = req.user.id`)
 - **Query Parameters:**
-  - `search` (string, optional): case-insensitive partial match on `name` (and optionally `notes`).
-  - `category` (string, optional): e.g., `tops`, `bottoms`, `outerwear`, `footwear`, `accessories`, `dresses`.
+  - `search` (string, optional): case-insensitive partial match on `name`, `brand`, or `notes`.
+  - `category` (enum, optional): `tops`, `bottoms`, `outerwear`, `dresses`, `ethnic_wear`, `footwear`, `accessories`.
   - `color` (string, optional): filter by colour.
-  - `fit` (string, optional): filter by fit.
+  - `fit` (enum, optional): `slim`, `regular`, `tailored`, `relaxed`, `oversized`, `draped`, `cropped`.
+  - `season` (enum, optional): `all_season`, `autumn_winter`, `spring_summer`.
+  - `gender` (enum, optional): `unisex`, `womens`, `mens`.
+  - `favourite` (boolean, optional): `true` to return only favourited items.
+  - `tag` (string, optional): filter by normalized tag name (scoped to `req.user.id`).
   - `page` (int, default `1`, min `1`).
   - `limit` (int, default `12`, min `1`, max `50`).
-  - `sort` (enum: `newest` | `oldest` | `name_asc`, default `newest`).
+  - `sort` (enum: `newest` | `oldest` | `name_asc`, default `newest`). *(Most-worn sorting is deferred to V2.)*
 
 **Response (`200 OK`):**
 ```json
@@ -273,6 +310,11 @@ Lists the authenticated user's clothing items with search, filtering, sorting, a
       "category": "tops",
       "color": "ivory",
       "fit": "regular",
+      "brand": "Archive Atelier",
+      "gender": "unisex",
+      "season": "all_season",
+      "isFavourite": true,
+      "tags": ["minimal", "daily rotation"],
       "notes": "Everyday staple",
       "imageUrl": "https://res.cloudinary.com/.../signed-url",
       "createdAt": "2026-12-15T00:10:00.000Z",
@@ -291,15 +333,20 @@ Lists the authenticated user's clothing items with search, filtering, sorting, a
 ---
 
 ### `POST /api/v1/clothing`
-Uploads a clothing image and saves metadata.
+Uploads a clothing image and saves metadata (and normalized user-scoped tags inside a transaction).
 - **Auth & Ownership:** Required (`user_id = req.user.id`)
 - **Content-Type:** `multipart/form-data`
 - **Validation:**
-  - `image`: required file (`jpeg`, `png`, `webp`, max 5 MB).
+  - `image`: required file (`jpeg`, `png`, `webp`, max `5 MB`).
   - `name`: required string, 1–120 chars.
-  - `category`: required allowed category.
+  - `category`: required (`tops`, `bottoms`, `outerwear`, `dresses`, `ethnic_wear`, `footwear`, `accessories`).
   - `color`: required string, 1–50 chars.
-  - `fit`: required allowed fit (`slim`, `regular`, `relaxed`, `oversized`).
+  - `fit`: required (`slim`, `regular`, `tailored`, `relaxed`, `oversized`, `draped`, `cropped`).
+  - `brand`: optional string, max 100 chars.
+  - `gender`: optional (`unisex`, `womens`, `mens`).
+  - `season`: optional (`all_season`, `autumn_winter`, `spring_summer`, default `all_season`).
+  - `isFavourite`: optional boolean (default `false`).
+  - `tags`: optional array of strings (or comma-separated string; normalized lowercase/trimmed, max 15 tags per item, max 50 chars each).
   - `notes`: optional string, max 500 chars.
 
 **Response (`201 Created`):** Returns the created clothing item with signed `imageUrl`.
@@ -314,9 +361,9 @@ Retrieves a single clothing item owned by the user.
 ---
 
 ### `PATCH /api/v1/clothing/:id`
-Updates clothing metadata and/or replaces the image.
+Updates clothing metadata (including `isFavourite`, `tags`, `brand`, `gender`, `season`, `notes`) and/or replaces the image.
 - **Auth & Ownership:** Required (`id = :id AND user_id = req.user.id`).
-- **Validation:** At least one updatable field (`name`, `category`, `color`, `fit`, `notes`, or `image`) must be provided.
+- **Validation:** At least one updatable field (`name`, `category`, `color`, `fit`, `brand`, `gender`, `season`, `isFavourite`, `tags`, `notes`, or `image`) must be provided.
 - **Response (`200 OK`):** Returns updated clothing item.
 
 ---
@@ -337,9 +384,9 @@ Deletes a clothing item owned by the user, cascades removal from `outfit_items`,
 ## 6. Outfit Endpoints (FR09–FR12, FR15)
 
 ### `GET /api/v1/outfits`
-Lists the authenticated user's saved outfits with search, occasion filtering, and pagination.
+Lists the authenticated user's saved outfits with search, occasion/season/favourite filtering, and pagination.
 - **Auth & Ownership:** Required (`user_id = req.user.id`).
-- **Query Parameters:** `search` (string), `occasion` (string), `page` (default `1`), `limit` (default `12`, max `50`), `sort` (`newest` | `oldest` | `name_asc`).
+- **Query Parameters:** `search` (string), `occasion` (enum), `season` (enum), `gender` (enum), `favourite` (boolean), `page` (default `1`), `limit` (default `12`, max `50`), `sort` (`newest` | `oldest` | `name_asc` | `most_pieces`).
 
 **Response (`200 OK`):**
 ```json
@@ -350,14 +397,21 @@ Lists the authenticated user's saved outfits with search, occasion filtering, an
       "id": "f9999999-0000-4000-8000-000000000001",
       "name": "Campus Casual",
       "occasion": "casual",
+      "season": "all_season",
+      "gender": "unisex",
+      "isFavourite": true,
       "notes": "Comfortable for studio days",
       "items": [
         {
-          "id": "c1111111-0000-4000-8000-000000000001",
+          "clothingItemId": "c1111111-0000-4000-8000-000000000001",
           "name": "Ivory Cotton Tee",
           "category": "tops",
           "color": "ivory",
-          "imageUrl": "https://res.cloudinary.com/.../signed-url"
+          "imageUrl": "https://res.cloudinary.com/.../signed-url",
+          "posX": 12.5,
+          "posY": 8.0,
+          "widthPct": 32.0,
+          "zIndex": 1
         }
       ],
       "createdAt": "2026-12-15T00:20:00.000Z",
@@ -371,23 +425,46 @@ Lists the authenticated user's saved outfits with search, occasion filtering, an
 ---
 
 ### `POST /api/v1/outfits`
-Creates a new outfit from the user's own clothing items.
-- **Auth & Ownership:** Required. Every UUID in `clothingItemIds` must belong to `req.user.id`; otherwise the request fails (`400` or `404`) and nothing is saved.
+Creates a new outfit from the user's own clothing items with persistent canvas coordinates.
+- **Auth & Ownership:** Required. Every `clothingItemId` in `items` must belong to `req.user.id`; otherwise the request fails (`400` or `404`) and nothing is saved.
 - **Validation:**
   - `name`: required string, 1–120 chars.
-  - `occasion`: required allowed occasion (`casual`, `work`, `formal`, `evening`, `athletic`).
+  - `occasion`: required (`casual`, `everyday`, `formal`, `work`, `streetwear`, `occasionwear`, `ethnic_wear`, `gallery`, `travel`).
+  - `season`: optional (`all_season`, `autumn_winter`, `spring_summer`, default `all_season`).
+  - `gender`: optional (`unisex`, `womens`, `mens`).
+  - `isFavourite`: optional boolean (default `false`).
   - `notes`: optional string, max 500 chars.
-  - `clothingItemIds`: required non-empty array of unique valid UUIDs.
+  - `items`: required non-empty array of unique clothing items with canvas geometry:
+    - `clothingItemId`: valid UUID.
+    - `posX`: number `0–100`.
+    - `posY`: number `0–100`.
+    - `widthPct`: number `>0–100`.
+    - `zIndex`: integer `0–1000`.
 
 **Request:**
 ```json
 {
   "name": "Campus Casual",
   "occasion": "casual",
+  "season": "all_season",
+  "gender": "unisex",
+  "isFavourite": false,
   "notes": "Comfortable for studio days",
-  "clothingItemIds": [
-    "c1111111-0000-4000-8000-000000000001",
-    "c1111111-0000-4000-8000-000000000002"
+  "items": [
+    {
+      "clothingItemId": "c1111111-0000-4000-8000-000000000001",
+      "posX": 12.5,
+      "posY": 8.0,
+      "widthPct": 32.0,
+      "zIndex": 1
+    },
+    {
+      "clothingItemId": "c1111111-0000-4000-8000-000000000002",
+      "posX": 45.0,
+      "posY": 38.0,
+      "widthPct": 30.0,
+      "zIndex": 2
+    }
   ]
 }
 ```
@@ -396,13 +473,13 @@ Creates a new outfit from the user's own clothing items.
 ---
 
 ### `GET /api/v1/outfits/:id`
-Retrieves a single outfit and its included clothing items.
+Retrieves a single outfit and its included clothing items with canvas coordinates.
 - **Auth & Ownership:** Required (`id = :id AND user_id = req.user.id`).
 
 ---
 
 ### `PATCH /api/v1/outfits/:id`
-Updates outfit metadata (`name`, `occasion`, `notes`) and/or replaces its `clothingItemIds` inside a database transaction (re-verifying ownership of every `clothingItemId`).
+Updates outfit metadata (`name`, `occasion`, `season`, `gender`, `isFavourite`, `notes`) and/or replaces its `items` array inside a database transaction (re-verifying ownership of every `clothingItemId` and canvas coordinate bounds).
 - **Auth & Ownership:** Required (`id = :id AND user_id = req.user.id`).
 - **Response (`200 OK`):** Returns the updated outfit.
 
@@ -421,8 +498,8 @@ Deletes an outfit owned by the user (cascades to `outfit_items`; clothing items 
 
 ---
 
-## 7. Assumptions & Unresolved Design Decisions
+## 7. Assumptions, Deferred Features & Open Decisions
 
-1. **CSRF Header Strategy:** If deployed cross-origin (`SameSite=None`), `POST`/`PATCH`/`DELETE` routes will require a `X-CSRF-Token` header matching a readable CSRF cookie, or a dedicated `/api/v1/auth/csrf` endpoint.
-2. **Dependent Outfit Behavior on `DELETE /clothing/:id`:** Decide whether to return `409 Conflict` with affected outfit names unless `?force=true` is passed, or cascade-delete immediately and show a UI confirmation modal beforehand.
-3. **Email & Password Updates (FR16):** `PATCH /users/me` currently scopes to `name`; changing `email` or `password` should be a separate endpoint requiring `currentPassword` verification and revoking other active `sessions`.
+1. **Deferred to V2:** `SORT: MOST WORN` / wear-count tracking, `POST /auth/forgot-password` email recovery, and email-change verification flows.
+2. **CSRF Header Strategy:** If deployed cross-origin (`SameSite=None`), `POST`/`PATCH`/`DELETE` routes will require a `X-CSRF-Token` header matching a readable CSRF cookie, or a dedicated `/api/v1/auth/csrf` endpoint.
+3. **Dependent Outfit Behavior on `DELETE /clothing/:id`:** Decide whether to return `409 Conflict` with affected outfit names unless `?force=true` is passed, or cascade-delete immediately and show a UI confirmation modal beforehand.

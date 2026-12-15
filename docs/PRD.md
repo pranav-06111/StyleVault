@@ -26,18 +26,18 @@ Primary: college students and fashion enthusiasts. Secondary: young professional
 | FR02 | Login/logout | Valid credentials establish a session; logout invalidates the session as designed. |
 | FR03 | Password security | Passwords are hashed and never returned in API responses. |
 | FR04 | Persistent sessions | Refreshing the page preserves a valid session; expired sessions require login. |
-| FR05 | Clothing upload | An authenticated user can upload an allowed image within configured size limits. |
-| FR06 | Clothing details | Users can record a name, category, colour, fit and optional notes. |
+| FR05 | Clothing upload | An authenticated user can upload an allowed image (JPEG, PNG, WebP) within the 5 MB size limit. |
+| FR06 | Clothing details | Users can record name, category, colour, fit, and optional brand, gender, season, tags, favourite status, and notes. |
 | FR07 | Edit/delete clothing | Users can modify or delete their own items only. Deletion handles dependent outfits explicitly. |
-| FR08 | Wardrobe search/filter | Users can search and filter their own items by name, category and colour. |
-| FR09 | Combine items | Users can select their own clothing items to create an outfit. |
-| FR10 | Save outfit | Users can name and save a combination for later use. |
-| FR11 | Occasion | Users can categorize outfits by occasion. |
+| FR08 | Wardrobe search/filter | Users can search and filter their own items by name, category, colour, fit, season, tag, and favourite status. |
+| FR09 | Combine items | Users can select their own clothing items and arrange them on a persistent 2D canvas (position, size, layer order). |
+| FR10 | Save outfit | Users can name, favourite, add notes, and save a combination with its canvas layout for later use. |
+| FR11 | Occasion & season | Users can categorize outfits by occasion, season, and optional gender metadata. |
 | FR12 | Edit/delete outfits | Users can change or remove their own outfits only. |
 | FR13 | Wardrobe overview | Dashboard displays counts derived from the user's saved records. |
 | FR14 | Recent clothing | Dashboard displays recently added items. |
 | FR15 | Saved outfits | Users can view their saved combinations. |
-| FR16 | Profile management | Users can view and update permitted personal details. |
+| FR16 | Profile & password | Users can view/update permitted personal details and change their password by verifying their current password. |
 | FR17 | Responsive UI | Core flows are usable on desktop and mobile. |
 
 ## 6. Authorization and privacy
@@ -58,10 +58,10 @@ Profile & Settings and logout are accessible from authenticated navigation. Edit
 React + Vite, Tailwind CSS, JavaScript, Node.js, Express, PostgreSQL, node-postgres (`pg`), bcrypt, JWT-based sessions with HTTP-only cookies (session expiry, revocation and CSRF protection to be designed), Cloudinary or equivalent protected image storage, Postman, Git/GitHub. Prisma is optional later. Vercel and Railway are proposed deployment providers, subject to availability and cost.
 
 ## 10. Design direction
-Premium fashion-editorial aesthetic, restrained typography, generous spacing, clothing-focused imagery and subtle interactions. Initial palette: ivory #F6F3ED, sand #D9CCB9, olive #59634F, charcoal #262626, white #FFFFFF. Final design and accessibility checks belong to the UI/UX phase.
+Contemporary editorial fashion minimalism with a strictly monochromatic palette (`#E5E5E5`, `#F5F5F5`, `#0A0A0A`, `#666666`, `#FFFFFF`), sharp `0px` rectangular geometry, `Red Hat Text` / `Instrument Sans` / `Red Hat Mono` typography, and high-contrast studio photography. See [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) and [UI_UX_SPECIFICATION.md](./UI_UX_SPECIFICATION.md) for the canonical Phase 3 specifications.
 
 ## 11. Out of scope for MVP
-V2: outfit calendar, wishlist, analytics, public profiles, community feed, likes, follows and admin moderation. V3: optional AI recommendations, clothing classification and colour compatibility analysis. AI/ML is on standby during the core backend learning project.
+V2: wear count tracking and most-worn sorting, forgot-password and email-based recovery, outfit calendar, wishlist, advanced analytics, public profiles, community feed, likes, follows and admin moderation. V3: optional AI recommendations, clothing classification and colour compatibility analysis. AI/ML is on standby during the core backend learning project.
 
 ## 12. Definition of done
 - All 17 MVP requirements implemented and tested.

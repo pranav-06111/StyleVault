@@ -22,7 +22,7 @@ StyleVault is a **three-tier, full-stack PERN** (PostgreSQL, Express, React, Nod
    - Handles authentication, authorization (ownership checks), input validation, rate limiting, business logic, and signed-URL generation for private images.
 
 3. **Data & Media Tier**
-   - **PostgreSQL** (connected via `node-postgres` / `pg` connection pool): stores structured relational data (`users`, `clothing_items`, `outfits`, `outfit_items`, `sessions`) using parameterized SQL queries.
+   - **PostgreSQL** (connected via `node-postgres` / `pg` connection pool): stores structured relational data (`users`, `clothing_items`, `tags`, `clothing_item_tags`, `outfits`, `outfit_items`, `sessions`) using parameterized SQL queries.
    - **Cloudinary** (authenticated/private storage): stores uploaded clothing images outside the database and outside public unauthenticated URLs.
 
 ```mermaid
@@ -153,9 +153,11 @@ StyleVault uses **JWT access tokens + rotating refresh tokens stored in HTTP-onl
 - **Access Token (JWT, ~15 minutes):** Stateless and fast to verify on every API request without hitting the `sessions` table. Short lifetime limits exposure if leaked.
 - **Refresh Token (Opaque random string, ~7 days):** Stored as a **SHA-256 hash** in `sessions.refresh_token_hash` (never stored in plain text). Allows StyleVault to **revoke** sessions on logout or suspicious activity, solving the classic problem that plain JWTs cannot be invalidated early.
 
-### Password Security
+### Password Security & Change Flow
 - Passwords are hashed using **bcrypt** (recommended cost factor `10`–`12`) before saving to `users.password_hash`.
 - `password_hash` is never selected or returned in API responses.
+- Password validation requires a minimum of 8 characters (up to 72 bytes for bcrypt) and supports strong passphrases.
+- Authenticated password changes (`PATCH /api/v1/users/me/password`) require verifying the current password via `bcrypt.compare`, updating `password_hash`, and revoking all other active `sessions` for that user so stolen refresh tokens cannot persist.
 
 ### Registration Flow
 1. User submits `name`, `email`, `password` to `POST /api/v1/auth/register`.
@@ -206,8 +208,9 @@ sequenceDiagram
 - **Authorization ("Are you allowed to do this?"):** Verifying that the authenticated user owns the requested resource. Fails with `403 Forbidden` or `404 Not Found` (returning `404` when a resource ID doesn't exist or belongs to someone else avoids leaking whether an ID exists).
 
 ### Resource Ownership Checks
-- Every query for `clothing_items` and `outfits` scopes by `user_id = req.user.id`.
-- When creating or updating an outfit, the service verifies that **every** `clothing_item_id` in the request belongs to `req.user.id` before writing to `outfit_items`.
+- Every query for `clothing_items`, `tags`, and `outfits` scopes by `user_id = req.user.id`.
+- When attaching tags to a clothing item, tags are looked up or created strictly within `req.user.id`'s private tag namespace (`UNIQUE (user_id, name)`), preventing cross-user tag access.
+- When creating or updating an outfit, the service verifies that **every** `clothing_item_id` in the request belongs to `req.user.id` and validates canvas coordinates (`posX`, `posY`, `widthPct`, `zIndex`) before writing to `outfit_items`.
 - Because images are stored in Cloudinary as `authenticated` (not public), the backend only generates short-lived signed URLs for items owned by `req.user.id`.
 
 ### Cookie & Transport Security

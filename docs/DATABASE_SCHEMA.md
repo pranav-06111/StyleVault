@@ -20,8 +20,11 @@
 ```mermaid
 erDiagram
     USERS ||--o{ CLOTHING_ITEMS : "owns (1:N)"
+    USERS ||--o{ TAGS : "defines (1:N)"
     USERS ||--o{ OUTFITS : "creates (1:N)"
     USERS ||--o{ SESSIONS : "has (1:N)"
+    CLOTHING_ITEMS ||--o{ CLOTHING_ITEM_TAGS : "tagged with"
+    TAGS ||--o{ CLOTHING_ITEM_TAGS : "applied to"
     OUTFITS ||--o{ OUTFIT_ITEMS : "contains"
     CLOTHING_ITEMS ||--o{ OUTFIT_ITEMS : "included in"
 
@@ -41,10 +44,27 @@ erDiagram
         varchar category
         varchar color
         varchar fit
+        varchar brand
+        varchar gender
+        varchar season
+        boolean is_favourite
         text notes
         varchar image_public_id
         timestamptz created_at
         timestamptz updated_at
+    }
+
+    TAGS {
+        uuid id PK
+        uuid user_id FK
+        varchar name
+        timestamptz created_at
+    }
+
+    CLOTHING_ITEM_TAGS {
+        uuid clothing_item_id PK,FK
+        uuid tag_id PK,FK
+        timestamptz created_at
     }
 
     OUTFITS {
@@ -52,6 +72,9 @@ erDiagram
         uuid user_id FK
         varchar name
         varchar occasion
+        varchar season
+        varchar gender
+        boolean is_favourite
         text notes
         timestamptz created_at
         timestamptz updated_at
@@ -60,6 +83,10 @@ erDiagram
     OUTFIT_ITEMS {
         uuid outfit_id PK,FK
         uuid clothing_item_id PK,FK
+        numeric pos_x
+        numeric pos_y
+        numeric width_pct
+        integer z_index
         timestamptz added_at
     }
 
@@ -77,9 +104,11 @@ erDiagram
 
 ### Relationship Summary
 - **`users` → `clothing_items` (One-to-Many):** One user owns zero or more clothing items.
+- **`users` → `tags` (One-to-Many):** Each user maintains their own private tag vocabulary (`UNIQUE (user_id, name)`).
+- **`clothing_items` ↔ `tags` (Many-to-Many via `clothing_item_tags`):** A clothing item can have many tags, and a tag can apply to many clothing items.
 - **`users` → `outfits` (One-to-Many):** One user creates zero or more outfits.
 - **`users` → `sessions` (One-to-Many):** One user can have multiple active/historical login sessions (e.g., laptop + phone).
-- **`outfits` ↔ `clothing_items` (Many-to-Many via `outfit_items`):** One outfit contains one or more clothing items, and a single clothing item (e.g., white sneakers) can appear in many outfits.
+- **`outfits` ↔ `clothing_items` (Many-to-Many via `outfit_items`):** One outfit contains one or more clothing items (with persistent canvas coordinates), and a single clothing item can appear in many outfits.
 
 ---
 
@@ -106,10 +135,14 @@ Stores individual wardrobe pieces uploaded by a user.
 |---|---|---|---|
 | `id` | `UUID` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Unique clothing item identifier. |
 | `user_id` | `UUID` | `NOT NULL REFERENCES users(id) ON DELETE CASCADE` | Owner of the clothing item. |
-| `name` | `VARCHAR(120)` | `NOT NULL` | Item title (e.g., `"Olive Linen Overshirt"`). |
-| `category` | `VARCHAR(50)` | `NOT NULL` | Clothing category (e.g., `tops`, `bottoms`, `outerwear`, `footwear`, `accessories`, `dresses`). |
-| `color` | `VARCHAR(50)` | `NOT NULL` | Primary colour (e.g., `olive`, `ivory`, `charcoal`). |
-| `fit` | `VARCHAR(50)` | `NOT NULL` | Fit style (e.g., `slim`, `regular`, `relaxed`, `oversized`). |
+| `name` | `VARCHAR(120)` | `NOT NULL` | Item title (e.g., `"Wool Trench 01"`). |
+| `category` | `VARCHAR(50)` | `NOT NULL` | One of: `tops`, `bottoms`, `outerwear`, `dresses`, `ethnic_wear`, `footwear`, `accessories`. |
+| `color` | `VARCHAR(50)` | `NOT NULL` | Primary colour (e.g., `black`, `charcoal`, `stone`, `ivory`, `white`). |
+| `fit` | `VARCHAR(50)` | `NOT NULL` | One of: `slim`, `regular`, `tailored`, `relaxed`, `oversized`, `draped`, `cropped`. |
+| `brand` | `VARCHAR(100)` | `NULL` | Optional brand or maker name. |
+| `gender` | `VARCHAR(30)` | `NULL` | Optional gender/silhouette metadata (`unisex`, `womens`, `mens`) without restrictive styling rules. |
+| `season` | `VARCHAR(30)` | `NOT NULL DEFAULT 'all_season'` | One of: `all_season`, `autumn_winter`, `spring_summer`. |
+| `is_favourite` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Marks core essential / favourite wardrobe pieces. |
 | `notes` | `TEXT` | `NULL` | Optional personal notes (fabric, care, styling tips). |
 | `image_public_id` | `VARCHAR(255)` | `NOT NULL` | Cloudinary `public_id` for authenticated image delivery and cleanup. |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Upload timestamp. |
@@ -117,35 +150,69 @@ Stores individual wardrobe pieces uploaded by a user.
 
 ---
 
-### 3.3 `outfits`
-Stores named outfit combinations categorized by occasion.
+### 3.3 `tags` & `clothing_item_tags`
+Normalized relational tables for user-scoped clothing tags.
+
+**`tags`**
+
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `UUID` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Unique tag identifier. |
+| `user_id` | `UUID` | `NOT NULL REFERENCES users(id) ON DELETE CASCADE` | Owner of the tag (isolates tags per user). |
+| `name` | `VARCHAR(50)` | `NOT NULL` | Normalized lowercase tag name (e.g., `layering`). |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Creation timestamp. |
+
+- **Unique Constraint:** `UNIQUE (user_id, name)` prevents duplicate tags for the same user while allowing different users to share the same tag word privately.
+
+**`clothing_item_tags`**
+
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `clothing_item_id` | `UUID` | `NOT NULL REFERENCES clothing_items(id) ON DELETE CASCADE` | Tagged clothing item. |
+| `tag_id` | `UUID` | `NOT NULL REFERENCES tags(id) ON DELETE CASCADE` | Applied tag. |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Association timestamp. |
+
+- **Composite Primary Key:** `PRIMARY KEY (clothing_item_id, tag_id)`.
+
+---
+
+### 3.4 `outfits`
+Stores named outfit combinations categorized by occasion and season.
 
 | Column | Type | Constraints | Description |
 |---|---|---|---|
 | `id` | `UUID` | `PRIMARY KEY DEFAULT gen_random_uuid()` | Unique outfit identifier. |
 | `user_id` | `UUID` | `NOT NULL REFERENCES users(id) ON DELETE CASCADE` | Owner of the outfit. |
-| `name` | `VARCHAR(120)` | `NOT NULL` | Outfit name (e.g., `"Coffee & Gallery"`). |
-| `occasion` | `VARCHAR(60)` | `NOT NULL` | Occasion tag (e.g., `casual`, `work`, `formal`, `evening`, `athletic`). |
+| `name` | `VARCHAR(120)` | `NOT NULL` | Outfit name (e.g., `"City Uniform 04"`). |
+| `occasion` | `VARCHAR(60)` | `NOT NULL` | One of: `casual`, `everyday`, `formal`, `work`, `streetwear`, `occasionwear`, `ethnic_wear`, `gallery`, `travel`. |
+| `season` | `VARCHAR(30)` | `NOT NULL DEFAULT 'all_season'` | One of: `all_season`, `autumn_winter`, `spring_summer`. |
+| `gender` | `VARCHAR(30)` | `NULL` | Optional gender/silhouette metadata (`unisex`, `womens`, `mens`). |
+| `is_favourite` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Marks favourite lookbook outfits. |
 | `notes` | `TEXT` | `NULL` | Optional styling notes. |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Creation timestamp. |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Last edit timestamp. |
 
 ---
 
-### 3.4 `outfit_items`
-Join table resolving the many-to-many relationship between `outfits` and `clothing_items`.
+### 3.5 `outfit_items`
+Join table resolving the many-to-many relationship between `outfits` and `clothing_items`, including responsive 2D canvas coordinates.
 
 | Column | Type | Constraints | Description |
 |---|---|---|---|
 | `outfit_id` | `UUID` | `NOT NULL REFERENCES outfits(id) ON DELETE CASCADE` | Reference to the parent outfit. |
 | `clothing_item_id` | `UUID` | `NOT NULL REFERENCES clothing_items(id) ON DELETE CASCADE` | Reference to an included clothing item. |
+| `pos_x` | `NUMERIC(5,2)` | `NOT NULL DEFAULT 0 CHECK (pos_x >= 0 AND pos_x <= 100)` | Horizontal canvas position as a percentage (`0–100%`). |
+| `pos_y` | `NUMERIC(5,2)` | `NOT NULL DEFAULT 0 CHECK (pos_y >= 0 AND pos_y <= 100)` | Vertical canvas position as a percentage (`0–100%`). |
+| `width_pct` | `NUMERIC(5,2)` | `NOT NULL DEFAULT 25 CHECK (width_pct > 0 AND width_pct <= 100)` | Item width as a percentage of canvas width (`>0–100%`). |
+| `z_index` | `INTEGER` | `NOT NULL DEFAULT 1 CHECK (z_index >= 0 AND z_index <= 1000)` | Layer stacking order on the canvas. |
 | `added_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | When the item was added to the outfit. |
 
 - **Composite Primary Key:** `PRIMARY KEY (outfit_id, clothing_item_id)` — prevents the exact same clothing item from being added twice to the same outfit, and automatically indexes `(outfit_id, clothing_item_id)`.
+- **Responsive Coordinate Strategy:** Storing `pos_x`, `pos_y`, and `width_pct` as percentages of the canvas container ensures compositions scale proportionally across desktop, tablet, and mobile viewports instead of breaking with fixed pixel offsets.
 
 ---
 
-### 3.5 `sessions`
+### 3.6 `sessions`
 Stores hashed refresh tokens for persistent sessions, token rotation, and revocation.
 
 | Column | Type | Constraints | Description |
@@ -170,8 +237,10 @@ Stores hashed refresh tokens for persistent sessions, token rotation, and revoca
 |---|---|---|
 | `users` | `UNIQUE (email)` (or `UNIQUE INDEX` on `LOWER(email)`) | Fast login lookup and case-insensitive uniqueness. |
 | `clothing_items` | `idx_clothing_user_created` on `(user_id, created_at DESC)` | Fast wardrobe listing & dashboard "recent clothing" queries. |
-| `clothing_items` | `idx_clothing_user_cat_color` on `(user_id, category, color)` | Speeds up category and colour filtering (FR08). |
-| `outfits` | `idx_outfits_user_occasion` on `(user_id, occasion, created_at DESC)` | Fast outfit listing and occasion filtering (FR11, FR15). |
+| `clothing_items` | `idx_clothing_user_filters` on `(user_id, category, color, season, is_favourite)` | Speeds up category, colour, season, and favourite filtering (FR08). |
+| `tags` | `UNIQUE (user_id, name)` | Fast tag lookup and private per-user uniqueness. |
+| `clothing_item_tags` | `idx_item_tags_tag` on `(tag_id)` | Fast lookup of all clothing items carrying a given tag. |
+| `outfits` | `idx_outfits_user_filters` on `(user_id, occasion, season, is_favourite, created_at DESC)` | Fast outfit listing and occasion/season/favourite filtering (FR11, FR15). |
 | `outfit_items` | `idx_outfit_items_clothing` on `(clothing_item_id)` | Speeds up finding which outfits use a given clothing item (e.g., before deletion). |
 | `sessions` | `idx_sessions_user_active` on `(user_id) WHERE revoked_at IS NULL` | Fast lookup/revocation of active sessions during reuse detection. |
 
@@ -235,9 +304,9 @@ How do we guarantee User A cannot add User B's `clothing_item_id` into User A's 
 
 ---
 
-## 8. Assumptions & Unresolved Design Decisions
+## 8. Assumptions, Deferred Features & Open Decisions
 
-1. **Empty Outfits After Clothing Deletion:** Decide whether deleting the last clothing item in an outfit leaves an empty outfit (`0` items), auto-deletes the outfit, or warns the user with a confirmation step (`?force=true`).
-2. **Controlled Vocabularies vs. Free Text:** Decide whether `category`, `fit`, and `occasion` are enforced via PostgreSQL `CHECK` constraints / `ENUM`s or validated in the backend service layer (service-layer validation is easier to evolve during MVP).
-3. **Minimum Items per Outfit:** Assumed an outfit requires at least `1` (or `2`) clothing items on creation; finalize exact minimum in implementation.
-4. **Expired Session Pruning:** Old revoked/expired rows in `sessions` should periodically be cleaned up (e.g., scheduled job or cleanup query) so the table does not grow unbounded.
+- **Deferred to V2:** `wear_count` tracking and most-worn sorting (no `wear_count` column in V1), forgot-password / email recovery tokens, and social/community tables.
+- **Empty Outfits After Clothing Deletion:** Decide whether deleting the last clothing item in an outfit leaves an empty outfit (`0` items), auto-deletes the outfit, or warns the user with a confirmation step (`?force=true`).
+- **Controlled Vocabularies vs. DB Enums:** Enforcing `category`, `fit`, `season`, `gender`, and `occasion` in the backend validation layer (with optional `CHECK` constraints) is easier to evolve during MVP than PostgreSQL `ENUM` types.
+- **Expired Session Pruning:** Old revoked/expired rows in `sessions` should periodically be cleaned up so the table does not grow unbounded.

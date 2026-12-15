@@ -17,3 +17,6 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+
+# Design exports (keep raw Stitch exports local)
+/design/stitch-export/

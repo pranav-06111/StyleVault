@@ -9,8 +9,9 @@ import {
   updateClothingItemForUser,
 } from '../repositories/clothing.repo.js';
 import {
+  claimPendingMediaCleanups,
   enqueueMediaCleanup,
-  findPendingMediaCleanups,
+  isPublicIdReferencedInClothing,
   markMediaCleanupResolved,
   recordMediaCleanupFailure,
 } from '../repositories/mediaCleanup.repo.js';
@@ -182,7 +183,7 @@ export async function getClothingById({ userId, itemId }, rawDeps = {}) {
 
 export async function updateClothing({ userId, itemId, updates, file }, rawDeps = {}) {
   const deps = resolveDeps(rawDeps);
-  const existing = assertOwnedResource(
+  assertOwnedResource(
     await findClothingItemByIdForUser(itemId, userId, deps.pool),
     'Clothing item'
   );
@@ -204,6 +205,11 @@ export async function updateClothing({ userId, itemId, updates, file }, rawDeps 
   let result;
   try {
     result = await withTransaction(async (client) => {
+      const current = assertOwnedResource(
+        await findClothingItemByIdForUser(itemId, userId, client, { forUpdate: true }),
+        'Clothing item'
+      );
+
       const updatedItem = await updateClothingItemForUser(itemId, userId, dbUpdates, client);
       if (!updatedItem) {
         assertOwnedResource(null, 'Clothing item');
@@ -214,7 +220,7 @@ export async function updateClothing({ userId, itemId, updates, file }, rawDeps 
           ? await setClothingTags({ clothingItemId: itemId, userId, tags }, client)
           : (await listTagsForClothingForUser(itemId, userId, client)).map((t) => t.name);
 
-      return { updatedItem, itemTags };
+      return { updatedItem, itemTags, previousPublicId: current.image_public_id };
     }, deps.pool);
   } catch (err) {
     if (uploaded) {
@@ -223,8 +229,12 @@ export async function updateClothing({ userId, itemId, updates, file }, rawDeps 
     throw mapDatabaseError(err);
   }
 
-  if (uploaded && existing.image_public_id && existing.image_public_id !== uploaded.publicId) {
-    await safeDeleteWithCleanupQueue(existing.image_public_id, 'replace_old_image', deps);
+  if (
+    uploaded &&
+    result.previousPublicId &&
+    result.previousPublicId !== uploaded.publicId
+  ) {
+    await safeDeleteWithCleanupQueue(result.previousPublicId, 'replace_old_image', deps);
   }
 
   return formatClothingItem(result.updatedItem, result.itemTags, deps);
@@ -235,7 +245,7 @@ export async function deleteClothing({ userId, itemId }, rawDeps = {}) {
 
   const deleted = await withTransaction(async (client) => {
     assertOwnedResource(
-      await findClothingItemByIdForUser(itemId, userId, client),
+      await findClothingItemByIdForUser(itemId, userId, client, { forUpdate: true }),
       'Clothing item'
     );
 
@@ -259,20 +269,35 @@ export async function deleteClothing({ userId, itemId }, rawDeps = {}) {
   return { message: 'Clothing item deleted.' };
 }
 
-export async function retryPendingMediaCleanups({ limit = 20 } = {}, rawDeps = {}) {
+export async function retryPendingMediaCleanups(
+  { limit = 20, maxAttempts = 10, leaseSeconds = 300 } = {},
+  rawDeps = {}
+) {
   const deps = resolveDeps(rawDeps);
-  const pending = await findPendingMediaCleanups(limit, deps.pool);
+  const pending = await claimPendingMediaCleanups(
+    { limit, maxAttempts, leaseSeconds },
+    deps.pool
+  );
 
   let resolved = 0;
+  let skippedActive = 0;
   let failed = 0;
 
   for (const entry of pending) {
     try {
+      const stillReferenced = await isPublicIdReferencedInClothing(entry.public_id, deps.pool);
+      if (stillReferenced) {
+        await markMediaCleanupResolved(entry.id, deps.pool);
+        skippedActive += 1;
+        continue;
+      }
+
       await deps.mediaService.deleteGarmentImage(entry.public_id);
       await markMediaCleanupResolved(entry.id, deps.pool);
       resolved += 1;
     } catch (err) {
-      await recordMediaCleanupFailure(entry.id, err?.message, deps.pool);
+      const backoffSeconds = Math.min(3600, 30 * 2 ** Math.min(entry.attempts, 7));
+      await recordMediaCleanupFailure(entry.id, err?.message, { backoffSeconds }, deps.pool);
       failed += 1;
     }
   }
@@ -280,6 +305,7 @@ export async function retryPendingMediaCleanups({ limit = 20 } = {}, rawDeps = {
   return {
     processed: pending.length,
     resolved,
+    skippedActive,
     failed,
   };
 }

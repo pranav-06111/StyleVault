@@ -160,12 +160,19 @@ export async function findClothingItemsByUser(
   };
 }
 
-export async function findClothingItemByIdForUser(itemId, userId, client = getPool()) {
+export async function findClothingItemByIdForUser(
+  itemId,
+  userId,
+  client = getPool(),
+  { forUpdate = false } = {}
+) {
+  const lockClause = forUpdate ? 'FOR UPDATE' : '';
   const { rows } = await client.query(
     `SELECT *
      FROM clothing_items
      WHERE id = $1 AND user_id = $2
-     LIMIT 1`,
+     LIMIT 1
+     ${lockClause}`,
     [itemId, userId]
   );
   return rows[0] ?? null;

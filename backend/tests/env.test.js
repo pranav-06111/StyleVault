@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { parseEnv } from '../src/config/env.js';
 
 const VALID_DB = 'postgresql://user:pass@localhost:5432/stylevault_dev';
+const VALID_JWT = 'a'.repeat(32);
 
 describe('Environment Configuration (parseEnv)', () => {
   it('parses valid development defaults with database URLs', () => {
@@ -10,6 +11,7 @@ describe('Environment Configuration (parseEnv)', () => {
       NODE_ENV: 'development',
       DATABASE_URL: VALID_DB,
       DIRECT_DATABASE_URL: VALID_DB,
+      JWT_ACCESS_SECRET: VALID_JWT,
     });
     assert.equal(config.nodeEnv, 'development');
     assert.equal(config.port, 5000);
@@ -19,6 +21,8 @@ describe('Environment Configuration (parseEnv)', () => {
     assert.equal(config.directDatabaseUrl, VALID_DB);
     assert.equal(config.testDatabaseUrl, null);
     assert.equal(config.dbPoolMax, 10);
+    assert.equal(config.bcryptCost, 12);
+    assert.equal(config.cookieSameSite, 'lax');
     assert.equal(config.isDevelopment, true);
     assert.equal(config.isProduction, false);
   });
@@ -28,6 +32,7 @@ describe('Environment Configuration (parseEnv)', () => {
     assert.equal(config.isTest, true);
     assert.equal(config.databaseUrl, null);
     assert.equal(config.testDatabaseUrl, null);
+    assert.ok(config.jwtAccessSecret.length >= 32);
   });
 
   it('parses comma-separated ALLOWED_ORIGINS and pool settings in production', () => {
@@ -37,6 +42,7 @@ describe('Environment Configuration (parseEnv)', () => {
       ALLOWED_ORIGINS: 'https://stylevault.app, https://www.stylevault.app',
       DATABASE_URL: VALID_DB,
       DIRECT_DATABASE_URL: VALID_DB,
+      JWT_ACCESS_SECRET: VALID_JWT,
       DB_POOL_MAX: '20',
       DB_IDLE_TIMEOUT_MS: '15000',
       DB_CONNECTION_TIMEOUT_MS: '3000',
@@ -83,8 +89,29 @@ describe('Environment Configuration (parseEnv)', () => {
           PORT: '5000',
           DATABASE_URL: VALID_DB,
           DIRECT_DATABASE_URL: VALID_DB,
+          JWT_ACCESS_SECRET: VALID_JWT,
         }),
       /ALLOWED_ORIGINS is required in production/
+    );
+  });
+
+  it('throws if JWT_ACCESS_SECRET is missing in development or too short', () => {
+    assert.throws(
+      () =>
+        parseEnv({
+          NODE_ENV: 'development',
+          DATABASE_URL: VALID_DB,
+          DIRECT_DATABASE_URL: VALID_DB,
+        }),
+      /JWT_ACCESS_SECRET is required/
+    );
+    assert.throws(
+      () =>
+        parseEnv({
+          NODE_ENV: 'test',
+          JWT_ACCESS_SECRET: 'too-short',
+        }),
+      /JWT_ACCESS_SECRET must be at least 32 characters/
     );
   });
 
@@ -96,6 +123,7 @@ describe('Environment Configuration (parseEnv)', () => {
           ALLOWED_ORIGINS: 'not-a-url',
           DATABASE_URL: VALID_DB,
           DIRECT_DATABASE_URL: VALID_DB,
+          JWT_ACCESS_SECRET: VALID_JWT,
         }),
       /ALLOWED_ORIGINS contains invalid URL/
     );

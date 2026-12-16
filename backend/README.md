@@ -239,3 +239,29 @@ curl -X POST http://localhost:5000/api/v1/outfits \
     ]
   }'
 ```
+
+## Dashboard & Personal Lookbook APIs (Phase 8.5)
+
+### `GET /api/v1/dashboard`
+
+Requires authentication (`requireAuth`) and rejects unknown query parameters (`400 VALIDATION_ERROR`). Derives `userId` exclusively from the verified session.
+
+#### Statistics & Collections Returned
+
+- `stats.totalClothingItems`: Total `clothing_items` owned by the user (`0` when empty).
+- `stats.totalOutfits`: Total `outfits` owned by the user (`0` when empty).
+- `stats.totalFavourites`: Total `clothing_items` where `is_favourite = TRUE` (`0` when empty).
+- `stats.byCategory`: Object mapping each present category to its count (`{}` when empty).
+- `recentClothing`: Up to `8` most recently created clothing items (`created_at DESC, id DESC`), with tags and fresh signed `imageUrl`s.
+- `favouriteClothing`: Up to `8` favourited clothing items (`updated_at DESC, created_at DESC, id DESC`), with tags and fresh signed `imageUrl`s.
+- `recentOutfits`: Up to `6` most recently created outfits (`created_at DESC, id DESC`), including `itemCount` and populated `items` collage preview.
+
+#### Query & Performance Decisions
+
+- Executes aggregate counts, category `GROUP BY`, and bounded recent/favourite queries in parallel (`Promise.all`) without joining `clothing_item_tags` or `outfit_items` during counts, preventing inflated aggregates.
+- Batch-loads tags (`findTagsForClothingIdsForUser`) and outfit items (`findOutfitItemsForOutfits`) in single queries to avoid N+1 queries.
+- Signed Cloudinary URLs are generated only for the bounded items returned in the response.
+
+### Personal Lookbook Mapping
+
+The Personal Lookbook screen (`/lookbook`) maps directly to the existing `/api/v1/outfits` endpoints (`GET /api/v1/outfits`, `GET /api/v1/outfits/:id`, `PATCH /api/v1/outfits/:id`, `DELETE /api/v1/outfits/:id`), supporting saved outfits, multi-garment collage previews, search, occasion/season/favourite filters, sorting, and pagination without redundant Lookbook endpoints or duplicate image uploads.

@@ -235,7 +235,7 @@ Changes the authenticated user's password after verifying their current password
 ---
 
 ### `GET /api/v1/dashboard`
-Returns wardrobe summary counts, category breakdown, recently added clothing items, favourite pieces, and recent saved outfits (FR13, FR14, FR15).
+Returns wardrobe summary counts (`totalFavourites` counts favourited clothing items), category breakdown, up to `8` recently added clothing items, up to `8` favourite pieces, and up to `6` recent saved outfits with `itemCount` and populated `items` collage previews (FR13, FR14, FR15). Empty wardrobes return `0` counts, `{}` for `byCategory`, and `[]` arrays.
 - **Auth & Ownership:** Required (`user_id = req.user.id`)
 - **Response (`200 OK`):**
 ```json

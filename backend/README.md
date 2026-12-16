@@ -198,3 +198,44 @@ curl -X POST http://localhost:5000/api/v1/clothing \
 curl "http://localhost:5000/api/v1/clothing?search=atelier&category=tops&favourite=true&tag=minimal&sort=name_asc&page=1&limit=12" \
   -b cookies.txt
 ```
+
+## Outfit Management & Canvas Persistence (Phase 8.4)
+
+All `/api/v1/outfits` endpoints require authentication (`requireAuth`), CSRF protection on mutations (`POST`, `PATCH`, `DELETE`), and strict user ownership (`user_id = req.user.id`). Cross-user or nonexistent outfit/clothing references return `404 NOT_FOUND`.
+
+### Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/v1/outfits` | Atomically create an outfit and its `outfit_items` canvas layout (`201 Created`). |
+| `GET` | `/api/v1/outfits` | List outfits with `search`, `occasion`, `season`, `gender`, `favourite`, `sort`, and pagination (`200 OK`). |
+| `GET` | `/api/v1/outfits/:id` | Retrieve a single outfit with populated clothing details and signed `imageUrl`s (`200 OK`). |
+| `PATCH` | `/api/v1/outfits/:id` | Update metadata and/or replace `items` + canvas geometry inside a locked transaction (`200 OK`). |
+| `DELETE` | `/api/v1/outfits/:id` | Delete an outfit and its `outfit_items` rows while preserving clothing items and Cloudinary assets (`200 OK`). |
+
+### Canvas Coordinate Semantics & Validation
+
+- Normalized percentage coordinates allow responsive canvas reconstruction across screen sizes:
+  - `posX`: finite number `0..100` (rounded to 2 decimal places, default `0`)
+  - `posY`: finite number `0..100` (rounded to 2 decimal places, default `0`)
+  - `widthPct`: finite number `> 0` and `<= 100` (rounded to 2 decimal places, default `25`)
+  - `zIndex`: integer `0..1000` (default `1`)
+- Outfits require `1..12` unique `clothingItemId`s (`POST` and when `items` is provided on `PATCH`). Omitting `items` on `PATCH` preserves the existing canvas layout.
+- Concurrent `PATCH` requests lock the outfit row (`SELECT ... FOR UPDATE`) inside a PostgreSQL transaction to prevent partial or interleaved canvas updates.
+
+### Example Request (`POST /api/v1/outfits`)
+
+```bash
+curl -X POST http://localhost:5000/api/v1/outfits \
+  -H "Content-Type: application/json" \
+  -b cookies.txt \
+  -d '{
+    "name": "Campus Casual",
+    "occasion": "casual",
+    "season": "all_season",
+    "isFavourite": true,
+    "items": [
+      { "clothingItemId": "c1111111-0000-4000-8000-000000000001", "posX": 12.5, "posY": 8.0, "widthPct": 32.0, "zIndex": 1 }
+    ]
+  }'
+```

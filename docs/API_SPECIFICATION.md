@@ -290,7 +290,7 @@ Returns wardrobe summary counts, category breakdown, recently added clothing ite
 Lists the authenticated user's clothing items with search, filtering, sorting, and pagination.
 - **Auth & Ownership:** Required (`user_id = req.user.id`)
 - **Query Parameters:**
-  - `search` (string, optional): case-insensitive partial match on `name`, `brand`, or `notes`.
+  - `search` (string, optional, max 100 chars): case-insensitive partial match on `name`, `brand`, `color`, `notes`, or assigned `tags` (with wildcard escaping and `EXISTS` deduplication).
   - `category` (enum, optional): `tops`, `bottoms`, `outerwear`, `dresses`, `ethnic_wear`, `footwear`, `accessories`.
   - `color` (string, optional): filter by colour.
   - `fit` (enum, optional): `slim`, `regular`, `tailored`, `relaxed`, `oversized`, `draped`, `cropped`.

@@ -14,10 +14,15 @@ import {
   markMediaCleanupResolved,
   recordMediaCleanupFailure,
 } from '../repositories/mediaCleanup.repo.js';
+import {
+  findTagsForClothingIdsForUser,
+  listTagsForClothingForUser,
+} from '../repositories/tag.repo.js';
 import { AppError } from '../utils/AppError.js';
 import { assertOwnedResource } from '../utils/ownership.js';
 import { redactSensitive } from '../utils/redact.js';
 import * as defaultMediaService from './media.service.js';
+import { setClothingTags } from './tag.service.js';
 
 function resolveDeps(deps = {}) {
   return {
@@ -27,7 +32,11 @@ function resolveDeps(deps = {}) {
   };
 }
 
-export function formatClothingItem(row, { config = env, mediaService = defaultMediaService } = {}) {
+export function formatClothingItem(
+  row,
+  tags = [],
+  { config = env, mediaService = defaultMediaService } = {}
+) {
   return {
     id: row.id,
     name: row.name,
@@ -38,6 +47,7 @@ export function formatClothingItem(row, { config = env, mediaService = defaultMe
     gender: row.gender,
     season: row.season,
     isFavourite: row.is_favourite,
+    tags,
     notes: row.notes,
     imageUrl: mediaService.getSignedImageUrl(row.image_public_id, { config }),
     createdAt: row.created_at,
@@ -71,34 +81,84 @@ async function safeDeleteWithCleanupQueue(publicId, reason, { pool, mediaService
 
 export async function createClothing({ userId, metadata, file }, rawDeps = {}) {
   const deps = resolveDeps(rawDeps);
+  const { tags, ...itemMetadata } = metadata;
+
   const uploaded = await deps.mediaService.uploadGarmentImage({
     buffer: file.buffer,
     userId,
   });
 
   try {
-    const created = await createClothingItem(
-      {
-        userId,
-        ...metadata,
-        imagePublicId: uploaded.publicId,
-      },
-      deps.pool
-    );
-    return formatClothingItem(created, deps);
+    const { created, savedTags } = await withTransaction(async (client) => {
+      const item = await createClothingItem(
+        {
+          userId,
+          ...itemMetadata,
+          imagePublicId: uploaded.publicId,
+        },
+        client
+      );
+
+      const itemTags =
+        tags && tags.length > 0
+          ? await setClothingTags({ clothingItemId: item.id, userId, tags }, client)
+          : [];
+
+      return { created: item, savedTags: itemTags };
+    }, deps.pool);
+
+    return formatClothingItem(created, savedTags, deps);
   } catch (err) {
     await safeDeleteWithCleanupQueue(uploaded.publicId, 'create_rollback', deps);
     throw mapDatabaseError(err);
   }
 }
 
-export async function listClothing({ userId, page = 1, limit = 12 }, rawDeps = {}) {
+export async function listClothing(
+  {
+    userId,
+    page = 1,
+    limit = 12,
+    search,
+    category,
+    color,
+    fit,
+    season,
+    gender,
+    favourite,
+    tag,
+    sort = 'newest',
+  },
+  rawDeps = {}
+) {
   const deps = resolveDeps(rawDeps);
   const offset = (page - 1) * limit;
-  const { items, total } = await findClothingItemsByUser(userId, { limit, offset }, deps.pool);
+  const { items, total } = await findClothingItemsByUser(
+    userId,
+    {
+      limit,
+      offset,
+      search,
+      category,
+      color,
+      fit,
+      season,
+      gender,
+      favourite,
+      tag,
+      sort,
+    },
+    deps.pool
+  );
+
+  const tagMap = await findTagsForClothingIdsForUser(
+    items.map((item) => item.id),
+    userId,
+    deps.pool
+  );
 
   return {
-    items: items.map((row) => formatClothingItem(row, deps)),
+    items: items.map((row) => formatClothingItem(row, tagMap.get(row.id) || [], deps)),
     meta: {
       page,
       limit,
@@ -112,7 +172,12 @@ export async function getClothingById({ userId, itemId }, rawDeps = {}) {
   const deps = resolveDeps(rawDeps);
   const item = await findClothingItemByIdForUser(itemId, userId, deps.pool);
   assertOwnedResource(item, 'Clothing item');
-  return formatClothingItem(item, deps);
+  const tags = await listTagsForClothingForUser(itemId, userId, deps.pool);
+  return formatClothingItem(
+    item,
+    tags.map((t) => t.name),
+    deps
+  );
 }
 
 export async function updateClothing({ userId, itemId, updates, file }, rawDeps = {}) {
@@ -130,14 +195,27 @@ export async function updateClothing({ userId, itemId, updates, file }, rawDeps 
     });
   }
 
-  const dbUpdates = { ...updates };
+  const { tags, ...fieldUpdates } = updates;
+  const dbUpdates = { ...fieldUpdates };
   if (uploaded) {
     dbUpdates.imagePublicId = uploaded.publicId;
   }
 
-  let updated;
+  let result;
   try {
-    updated = await updateClothingItemForUser(itemId, userId, dbUpdates, deps.pool);
+    result = await withTransaction(async (client) => {
+      const updatedItem = await updateClothingItemForUser(itemId, userId, dbUpdates, client);
+      if (!updatedItem) {
+        assertOwnedResource(null, 'Clothing item');
+      }
+
+      const itemTags =
+        tags !== undefined
+          ? await setClothingTags({ clothingItemId: itemId, userId, tags }, client)
+          : (await listTagsForClothingForUser(itemId, userId, client)).map((t) => t.name);
+
+      return { updatedItem, itemTags };
+    }, deps.pool);
   } catch (err) {
     if (uploaded) {
       await safeDeleteWithCleanupQueue(uploaded.publicId, 'replace_rollback', deps);
@@ -145,18 +223,11 @@ export async function updateClothing({ userId, itemId, updates, file }, rawDeps 
     throw mapDatabaseError(err);
   }
 
-  if (!updated) {
-    if (uploaded) {
-      await safeDeleteWithCleanupQueue(uploaded.publicId, 'replace_rollback', deps);
-    }
-    assertOwnedResource(null, 'Clothing item');
-  }
-
   if (uploaded && existing.image_public_id && existing.image_public_id !== uploaded.publicId) {
     await safeDeleteWithCleanupQueue(existing.image_public_id, 'replace_old_image', deps);
   }
 
-  return formatClothingItem(updated, deps);
+  return formatClothingItem(result.updatedItem, result.itemTags, deps);
 }
 
 export async function deleteClothing({ userId, itemId }, rawDeps = {}) {

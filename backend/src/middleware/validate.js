@@ -17,6 +17,13 @@ export function validate(schemas) {
             message: issue.message,
           });
         }
+      } else if (part === 'query') {
+        Object.defineProperty(req, 'query', {
+          value: result.data,
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
       } else {
         req[part] = result.data;
       }

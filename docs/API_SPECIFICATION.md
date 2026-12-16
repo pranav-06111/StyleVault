@@ -177,9 +177,12 @@ Returns the currently authenticated user's profile (used on page reload to resto
 ## 4. Profile & Dashboard Endpoints
 
 ### `PATCH /api/v1/users/me`
-Updates permitted personal details for the authenticated user (FR16).
+Updates permitted personal details (`name` and/or `email`) for the authenticated user (FR16). Unknown fields are rejected (`400 VALIDATION_ERROR`) to prevent mass assignment.
 - **Auth & Ownership:** Required (`req.user.id` only)
-- **Validation:** `name` (optional, 2–100 chars). *(Email changes are deferred or require re-verification; password updates use `/users/me/password` below.)*
+- **Validation:**
+  - `name` (optional, 2–100 chars).
+  - `email` (optional, valid email, normalized lowercase/trimmed). Changing `email` requires `currentPassword` verification (`401` if missing or incorrect), enforces uniqueness (`409 EMAIL_EXISTS`), and revokes all other active `sessions`.
+  - `currentPassword` (required only when `email` changes).
 
 **Request:**
 ```json

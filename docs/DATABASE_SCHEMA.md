@@ -168,8 +168,9 @@ Normalized relational tables for user-scoped clothing tags.
 
 | Column | Type | Constraints | Description |
 |---|---|---|---|
-| `clothing_item_id` | `UUID` | `NOT NULL REFERENCES clothing_items(id) ON DELETE CASCADE` | Tagged clothing item. |
-| `tag_id` | `UUID` | `NOT NULL REFERENCES tags(id) ON DELETE CASCADE` | Applied tag. |
+| `clothing_item_id` | `UUID` | `NOT NULL` | Tagged clothing item (`FK (clothing_item_id, user_id) -> clothing_items(id, user_id) ON DELETE CASCADE`). |
+| `tag_id` | `UUID` | `NOT NULL` | Applied tag (`FK (tag_id, user_id) -> tags(id, user_id) ON DELETE CASCADE`). |
+| `user_id` | `UUID` | `NOT NULL` | Owning user enforcing same-user item-to-tag integrity (`002_enforce_resource_ownership.sql`). |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Association timestamp. |
 
 - **Composite Primary Key:** `PRIMARY KEY (clothing_item_id, tag_id)`.
@@ -199,8 +200,9 @@ Join table resolving the many-to-many relationship between `outfits` and `clothi
 
 | Column | Type | Constraints | Description |
 |---|---|---|---|
-| `outfit_id` | `UUID` | `NOT NULL REFERENCES outfits(id) ON DELETE CASCADE` | Reference to the parent outfit. |
-| `clothing_item_id` | `UUID` | `NOT NULL REFERENCES clothing_items(id) ON DELETE CASCADE` | Reference to an included clothing item. |
+| `outfit_id` | `UUID` | `NOT NULL` | Reference to parent outfit (`FK (outfit_id, user_id) -> outfits(id, user_id) ON DELETE CASCADE`). |
+| `clothing_item_id` | `UUID` | `NOT NULL` | Reference to clothing item (`FK (clothing_item_id, user_id) -> clothing_items(id, user_id) ON DELETE CASCADE`). |
+| `user_id` | `UUID` | `NOT NULL` | Owning user enforcing same-user outfit-to-clothing integrity (`002_enforce_resource_ownership.sql`). |
 | `pos_x` | `NUMERIC(5,2)` | `NOT NULL DEFAULT 0 CHECK (pos_x >= 0 AND pos_x <= 100)` | Horizontal canvas position as a percentage (`0–100%`). |
 | `pos_y` | `NUMERIC(5,2)` | `NOT NULL DEFAULT 0 CHECK (pos_y >= 0 AND pos_y <= 100)` | Vertical canvas position as a percentage (`0–100%`). |
 | `width_pct` | `NUMERIC(5,2)` | `NOT NULL DEFAULT 25 CHECK (width_pct > 0 AND width_pct <= 100)` | Item width as a percentage of canvas width (`>0–100%`). |

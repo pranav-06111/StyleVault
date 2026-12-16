@@ -140,7 +140,7 @@ describe('SQL Migration System', () => {
     };
 
     const firstRun = await runMigrations(mockPool);
-    assert.deepEqual(firstRun, ['001_initial_schema.sql']);
+    assert.deepEqual(firstRun, ['001_initial_schema.sql', '002_enforce_resource_ownership.sql']);
     assert.ok(executed.some((s) => s.includes('pg_advisory_lock')));
     assert.ok(executed.some((s) => s.includes('pg_advisory_unlock')));
 
@@ -270,8 +270,8 @@ describe('Isolated PostgreSQL Integration Tests (requires TEST_DATABASE_URL)', {
               [uid]
             );
             await client.query(
-              `INSERT INTO clothing_item_tags (clothing_item_id, tag_id) VALUES ($1, $2)`,
-              [c.rows[0].id, t.rows[0].id]
+              `INSERT INTO clothing_item_tags (clothing_item_id, tag_id, user_id) VALUES ($1, $2, $3)`,
+              [c.rows[0].id, t.rows[0].id, uid]
             );
             await client.query(`DELETE FROM users WHERE id = $1`, [uid]);
             const remaining = await client.query(

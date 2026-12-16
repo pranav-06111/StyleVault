@@ -372,7 +372,7 @@ Updates clothing metadata (including `isFavourite`, `tags`, `brand`, `gender`, `
 ---
 
 ### `DELETE /api/v1/clothing/:id`
-Deletes a clothing item owned by the user, cascades removal from `outfit_items`, and deletes the asset from Cloudinary.
+Deletes a clothing item owned by the user and deletes the asset from Cloudinary. If the item is currently referenced by one or more outfits in `outfit_items`, returns `409 Conflict` (`CLOTHING_IN_USE`) so outfits are not silently left broken.
 - **Auth & Ownership:** Required (`id = :id AND user_id = req.user.id`).
 - **Response (`200 OK`):**
 ```json
@@ -381,6 +381,7 @@ Deletes a clothing item owned by the user, cascades removal from `outfit_items`,
   "data": { "message": "Clothing item deleted." }
 }
 ```
+- **Conflict Response (`409 Conflict`):** Returned with code `CLOTHING_IN_USE` when the item is used in one or more outfits.
 
 ---
 
@@ -505,4 +506,4 @@ Deletes an outfit owned by the user (cascades to `outfit_items`; clothing items 
 
 1. **Deferred to V2:** `SORT: MOST WORN` / wear-count tracking, `POST /auth/forgot-password` email recovery, and email-change verification flows.
 2. **CSRF Header Strategy:** If deployed cross-origin (`SameSite=None`), `POST`/`PATCH`/`DELETE` routes will require a `X-CSRF-Token` header matching a readable CSRF cookie, or a dedicated `/api/v1/auth/csrf` endpoint.
-3. **Dependent Outfit Behavior on `DELETE /clothing/:id`:** Decide whether to return `409 Conflict` with affected outfit names unless `?force=true` is passed, or cascade-delete immediately and show a UI confirmation modal beforehand.
+3. **Dependent Outfit Behavior on `DELETE /clothing/:id`:** Resolved for V1 — returns `409 Conflict` (`CLOTHING_IN_USE`) when a clothing item is referenced by existing outfits in `outfit_items`.

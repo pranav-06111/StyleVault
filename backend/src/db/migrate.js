@@ -12,7 +12,8 @@ const MIGRATION_LOCK_ID = 84729104;
 const DESTRUCTIVE_SQL_PATTERN = /\b(DROP\s+DATABASE|DROP\s+SCHEMA|TRUNCATE\s+TABLE)\b/i;
 
 export function computeChecksum(sql) {
-  return crypto.createHash('sha256').update(sql, 'utf8').digest('hex');
+  const normalized = sql.replace(/\r\n/g, '\n');
+  return crypto.createHash('sha256').update(normalized, 'utf8').digest('hex');
 }
 
 export function assertSafeMigrationSql(filename, sql) {

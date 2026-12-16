@@ -10,6 +10,8 @@ import {
 import { env } from '../src/config/env.js';
 import {
   assertSafeMigrationSql,
+  computeChecksum,
+  getMigrationStatus,
   loadMigrationFiles,
   runMigrations,
 } from '../src/db/migrate.js';
@@ -99,6 +101,15 @@ describe('SQL Migration System', () => {
     }
   });
 
+  it('produces identical checksums for LF and CRLF and different checksums for SQL changes', () => {
+    const lfSql = 'CREATE TABLE demo (\n  id UUID PRIMARY KEY\n);\n';
+    const crlfSql = 'CREATE TABLE demo (\r\n  id UUID PRIMARY KEY\r\n);\r\n';
+    const modifiedSql = 'CREATE TABLE demo (\n  id UUID PRIMARY KEY,\n  name TEXT\n);\n';
+
+    assert.equal(computeChecksum(lfSql), computeChecksum(crlfSql));
+    assert.notEqual(computeChecksum(lfSql), computeChecksum(modifiedSql));
+  });
+
   it('rejects destructive SQL statements in migration files', () => {
     assert.throws(
       () => assertSafeMigrationSql('bad.sql', 'DROP DATABASE stylevault;'),
@@ -179,6 +190,8 @@ describe('Isolated PostgreSQL Integration Tests (requires TEST_DATABASE_URL)', {
 
     const pool = createPool(testDbUrl, { max: 2, connectionTimeoutMillis: 15000 });
     try {
+      const status = await getMigrationStatus(pool);
+      assert.ok(status.some((m) => m.filename === '001_initial_schema.sql' && m.status === 'applied'));
       await runMigrations(pool);
       const repeated = await runMigrations(pool);
       assert.deepEqual(repeated, []);

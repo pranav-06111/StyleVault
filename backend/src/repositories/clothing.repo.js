@@ -1,5 +1,18 @@
 import { getPool } from '../config/db.js';
 
+const UPDATABLE_COLUMN_MAP = Object.freeze({
+  name: 'name',
+  category: 'category',
+  color: 'color',
+  fit: 'fit',
+  brand: 'brand',
+  gender: 'gender',
+  season: 'season',
+  isFavourite: 'is_favourite',
+  notes: 'notes',
+  imagePublicId: 'image_public_id',
+});
+
 export async function createClothingItem(
   {
     userId,
@@ -26,6 +39,34 @@ export async function createClothingItem(
   return rows[0];
 }
 
+export async function findClothingItemsByUser(
+  userId,
+  { limit = 12, offset = 0 } = {},
+  client = getPool()
+) {
+  const [itemsResult, countResult] = await Promise.all([
+    client.query(
+      `SELECT *
+       FROM clothing_items
+       WHERE user_id = $1
+       ORDER BY created_at DESC, id DESC
+       LIMIT $2 OFFSET $3`,
+      [userId, limit, offset]
+    ),
+    client.query(
+      `SELECT COUNT(*)::int AS total
+       FROM clothing_items
+       WHERE user_id = $1`,
+      [userId]
+    ),
+  ]);
+
+  return {
+    items: itemsResult.rows,
+    total: countResult.rows[0]?.total ?? 0,
+  };
+}
+
 export async function findClothingItemByIdForUser(itemId, userId, client = getPool()) {
   const { rows } = await client.query(
     `SELECT *
@@ -47,16 +88,46 @@ export async function findClothingIdsOwnedByUser(itemIds, userId, client = getPo
   return rows;
 }
 
-export async function updateClothingItemForUser(itemId, userId, { name, notes, isFavourite }, client = getPool()) {
+export async function isClothingItemUsedInOutfits(itemId, userId, client = getPool()) {
+  const { rows } = await client.query(
+    `SELECT EXISTS (
+       SELECT 1
+       FROM outfit_items
+       WHERE clothing_item_id = $1 AND user_id = $2
+     ) AS in_use`,
+    [itemId, userId]
+  );
+  return Boolean(rows[0]?.in_use);
+}
+
+export async function updateClothingItemForUser(
+  itemId,
+  userId,
+  updates = {},
+  client = getPool()
+) {
+  const setClauses = [];
+  const values = [itemId, userId];
+
+  for (const [key, column] of Object.entries(UPDATABLE_COLUMN_MAP)) {
+    if (Object.hasOwn(updates, key) && updates[key] !== undefined) {
+      values.push(updates[key]);
+      setClauses.push(`${column} = $${values.length}`);
+    }
+  }
+
+  if (setClauses.length === 0) {
+    return findClothingItemByIdForUser(itemId, userId, client);
+  }
+
+  setClauses.push('updated_at = NOW()');
+
   const { rows } = await client.query(
     `UPDATE clothing_items
-     SET name = COALESCE($3, name),
-         notes = COALESCE($4, notes),
-         is_favourite = COALESCE($5, is_favourite),
-         updated_at = NOW()
+     SET ${setClauses.join(', ')}
      WHERE id = $1 AND user_id = $2
      RETURNING *`,
-    [itemId, userId, name ?? null, notes ?? null, isFavourite ?? null]
+    values
   );
   return rows[0] ?? null;
 }

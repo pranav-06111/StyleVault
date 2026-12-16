@@ -140,7 +140,11 @@ describe('SQL Migration System', () => {
     };
 
     const firstRun = await runMigrations(mockPool);
-    assert.deepEqual(firstRun, ['001_initial_schema.sql', '002_enforce_resource_ownership.sql']);
+    assert.deepEqual(firstRun, [
+      '001_initial_schema.sql',
+      '002_enforce_resource_ownership.sql',
+      '003_media_cleanup_queue.sql',
+    ]);
     assert.ok(executed.some((s) => s.includes('pg_advisory_lock')));
     assert.ok(executed.some((s) => s.includes('pg_advisory_unlock')));
 

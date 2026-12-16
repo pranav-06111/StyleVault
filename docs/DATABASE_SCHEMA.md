@@ -276,7 +276,7 @@ How do we guarantee User A cannot add User B's `clothing_item_id` into User A's 
   - Private/authenticated Cloudinary images require **signed URLs** that expire after a short window (e.g., 15–60 minutes). Storing `image_public_id` (e.g., `stylevault/users/<user_id>/<uuid>`) lets the backend generate fresh signed URLs on demand after verifying ownership.
 - **Cleanup Strategy:**
   - **On Upload Failure:** If uploading to Cloudinary succeeds but the PostgreSQL `INSERT` fails, the service catches the error and calls `cloudinary.uploader.destroy(publicId)` so no orphaned file remains.
-  - **On Item Delete / Image Replace:** Commit the database change first (or capture `old_public_id`), then delete the old asset from Cloudinary. If Cloudinary deletion fails, log the `public_id` for retry/cleanup rather than rolling back a valid user deletion.
+  - **On Item Delete / Image Replace:** Commit the database change first (or capture `old_public_id`), then delete the old asset from Cloudinary. If Cloudinary deletion fails, persist the orphaned `public_id` in `media_cleanup_queue` (added in `003_media_cleanup_queue.sql`) for retryable cleanup rather than silently losing track of it or rolling back a valid user operation.
 
 ---
 
@@ -309,6 +309,6 @@ How do we guarantee User A cannot add User B's `clothing_item_id` into User A's 
 ## 8. Assumptions, Deferred Features & Open Decisions
 
 - **Deferred to V2:** `wear_count` tracking and most-worn sorting (no `wear_count` column in V1), forgot-password / email recovery tokens, and social/community tables.
-- **Empty Outfits After Clothing Deletion:** Decide whether deleting the last clothing item in an outfit leaves an empty outfit (`0` items), auto-deletes the outfit, or warns the user with a confirmation step (`?force=true`).
+- **Empty Outfits After Clothing Deletion:** Resolved for V1 at the API layer — `DELETE /api/v1/clothing/:id` checks `outfit_items` and returns `409 Conflict` (`CLOTHING_IN_USE`) before deleting a referenced item, while preserving `ON DELETE CASCADE` on `outfit_items` for user-account cascades.
 - **Controlled Vocabularies vs. DB Enums:** Enforcing `category`, `fit`, `season`, `gender`, and `occasion` in the backend validation layer (with optional `CHECK` constraints) is easier to evolve during MVP than PostgreSQL `ENUM` types.
 - **Expired Session Pruning:** Old revoked/expired rows in `sessions` should periodically be cleaned up so the table does not grow unbounded.

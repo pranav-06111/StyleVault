@@ -118,3 +118,46 @@ npm test
 ```
 
 - Set `TEST_DATABASE_URL` to a dedicated Neon test branch to run all live PostgreSQL, authentication, and cross-user authorization integration tests. Never point `TEST_DATABASE_URL` at your development or production database.
+
+## Clothing CRUD API (Phase 8.2)
+
+All `/api/v1/clothing` routes require valid authentication (`requireAuth`), CSRF protection on mutating requests (`POST`, `PATCH`, `DELETE`), and strict server-side ownership scoping (`user_id = req.user.id`). Cross-user or nonexistent resource lookups return `404 NOT_FOUND` without disclosing another user's data.
+
+### Endpoints
+
+| Method | Path | Content-Type | Description |
+|---|---|---|---|
+| `POST` | `/api/v1/clothing` | `multipart/form-data` | Upload garment image (max 5 MB, JPEG/PNG/WebP) and create item (`201 Created`). |
+| `GET` | `/api/v1/clothing` | `application/json` | List authenticated user's items with pagination (`page`, `limit`) and deterministic ordering (`created_at DESC, id DESC`). |
+| `GET` | `/api/v1/clothing/:id` | `application/json` | Retrieve a single owned clothing item with a short-lived signed `imageUrl`. |
+| `PATCH` | `/api/v1/clothing/:id` | `multipart/form-data` or `application/json` | Update metadata and/or replace garment image (`200 OK`). |
+| `DELETE` | `/api/v1/clothing/:id` | `application/json` | Delete an owned clothing item (`200 OK`) or return `409 CLOTHING_IN_USE` if referenced by an outfit. |
+
+### Example Request (`POST /api/v1/clothing`)
+
+```bash
+curl -X POST http://localhost:5000/api/v1/clothing \
+  -b cookies.txt \
+  -F "image=@shirt.png" \
+  -F "name=Ivory Cotton Tee" \
+  -F "category=tops" \
+  -F "color=ivory" \
+  -F "fit=regular" \
+  -F "season=all_season" \
+  -F "isFavourite=false"
+```
+
+### Image Upload, Replacement & Compensation Workflow
+
+1. **Creation (`POST`)**: `requireAuth` and `uploadSingleImage` validate the session, file size, MIME type, magic bytes, and image structure before uploading to Cloudinary as an `authenticated` asset. If the PostgreSQL `INSERT` fails afterward, the service immediately compensates by deleting the newly uploaded Cloudinary asset.
+2. **Replacement (`PATCH`)**: Ownership is verified in PostgreSQL before any new Cloudinary upload occurs. If the subsequent DB `UPDATE` fails, the old `image_public_id` remains preserved in PostgreSQL and the newly uploaded asset is rolled back in Cloudinary. Once the DB `UPDATE` succeeds, the previous Cloudinary asset is deleted.
+3. **Retryable Cleanup Queue (`media_cleanup_queue`)**: If any Cloudinary deletion fails (during compensation, image replacement, or item deletion), the orphaned `public_id`, failure reason, and redacted error are persisted in `media_cleanup_queue` (migration `003_media_cleanup_queue.sql`) so `retryPendingMediaCleanups()` can safely retry cleanup without losing track of orphaned assets.
+
+### Error Responses
+
+- `400 VALIDATION_ERROR` / `INVALID_FILE_TYPE` / `CORRUPTED_IMAGE`: Invalid metadata, malformed UUID, unsupported file content, or truncated image.
+- `401 UNAUTHORIZED`: Missing, expired, or revoked authentication session.
+- `404 NOT_FOUND`: Clothing item does not exist or belongs to another user.
+- `409 CLOTHING_IN_USE`: Clothing item is referenced in `outfit_items` and must be removed from outfits before deletion.
+- `413 PAYLOAD_TOO_LARGE`: Uploaded image exceeds the 5 MB limit.
+- `502 MEDIA_UPLOAD_FAILED`: Cloudinary upload failed (no database row is created).

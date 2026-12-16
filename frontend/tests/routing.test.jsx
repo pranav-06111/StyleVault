@@ -32,7 +32,7 @@ describe('Routing & Layout Foundation', () => {
     );
 
     renderAt('/');
-    expect(screen.getByRole('heading', { name: 'YOUR WARDROBE. YOUR RULES.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'STYLE WITH INTENT.' })).toBeInTheDocument();
   });
 
   it('redirects unauthenticated users from protected /dashboard to /login', async () => {

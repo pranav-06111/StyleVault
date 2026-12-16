@@ -265,3 +265,27 @@ Requires authentication (`requireAuth`) and rejects unknown query parameters (`4
 ### Personal Lookbook Mapping
 
 The Personal Lookbook screen (`/lookbook`) maps directly to the existing `/api/v1/outfits` endpoints (`GET /api/v1/outfits`, `GET /api/v1/outfits/:id`, `PATCH /api/v1/outfits/:id`, `DELETE /api/v1/outfits/:id`), supporting saved outfits, multi-garment collage previews, search, occasion/season/favourite filters, sorting, and pagination without redundant Lookbook endpoints or duplicate image uploads.
+
+## Media Cleanup Worker & Hardening (Phase 8.6)
+
+### Running the Media Cleanup Worker
+
+Orphaned Cloudinary `public_id` entries recorded in `media_cleanup_queue` are processed by the standalone worker (`src/workers/mediaCleanup.worker.js`), which uses `FOR UPDATE SKIP LOCKED` + lease timestamps (`next_attempt_at`) so multiple workers never process the same job, checks `clothing_items` so active assets are never deleted, and applies exponential backoff on failures.
+
+- **Run once (e.g. from cron/scheduler):**
+  ```bash
+  npm run worker:cleanup -- --once
+  ```
+- **Run continuously (polling every `CLEANUP_WORKER_INTERVAL_MS`, default `60000` ms):**
+  ```bash
+  npm run worker:cleanup
+  ```
+- **Optional Worker Environment Variables:**
+  - `CLEANUP_WORKER_INTERVAL_MS` (default `60000`, minimum `5000`)
+  - `CLEANUP_WORKER_BATCH_SIZE` (default `20`, max `100`)
+  - `UPLOAD_RATE_LIMIT_MAX` (default `60` uploads per `AUTH_RATE_LIMIT_WINDOW_MS`)
+
+### Additional Hardening Controls
+
+- **Concurrent Image Updates**: `PATCH` and `DELETE` on `/api/v1/clothing/:id` lock the target row (`SELECT ... FOR UPDATE`) inside PostgreSQL transactions so the exact superseded `image_public_id` is cleaned up without deleting active assets.
+- **Upload Abuse Protection**: Enforces 5 MB file size, `files: 1`, `fields: 20`, `fieldSize: 16 KB`, `parts: 25`, PNG/JPEG dimension limits (`<= 10000px`, `<= 40 MP`), upload rate limiting (`429 TOO_MANY_REQUESTS`), and HTTP `requestTimeout` (`30s`) / `headersTimeout` (`15s`).

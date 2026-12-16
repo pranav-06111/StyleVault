@@ -438,7 +438,7 @@ Creates a new outfit from the user's own clothing items with persistent canvas c
   - `gender`: optional (`unisex`, `womens`, `mens`).
   - `isFavourite`: optional boolean (default `false`).
   - `notes`: optional string, max 500 chars.
-  - `items`: required non-empty array of unique clothing items with canvas geometry:
+  - `items`: required non-empty array (`1–12` unique clothing items) with canvas geometry:
     - `clothingItemId`: valid UUID.
     - `posX`: number `0–100`.
     - `posY`: number `0–100`.
@@ -483,7 +483,7 @@ Retrieves a single outfit and its included clothing items with canvas coordinate
 ---
 
 ### `PATCH /api/v1/outfits/:id`
-Updates outfit metadata (`name`, `occasion`, `season`, `gender`, `isFavourite`, `notes`) and/or replaces its `items` array inside a database transaction (re-verifying ownership of every `clothingItemId` and canvas coordinate bounds).
+Updates outfit metadata (`name`, `occasion`, `season`, `gender`, `isFavourite`, `notes`) and/or replaces its `items` array (`1–12` unique items; omitting `items` preserves existing items) inside a row-locked database transaction (re-verifying ownership of every `clothingItemId` and canvas coordinate bounds).
 - **Auth & Ownership:** Required (`id = :id AND user_id = req.user.id`).
 - **Response (`200 OK`):** Returns the updated outfit.
 

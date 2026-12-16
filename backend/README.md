@@ -161,3 +161,40 @@ curl -X POST http://localhost:5000/api/v1/clothing \
 - `409 CLOTHING_IN_USE`: Clothing item is referenced in `outfit_items` and must be removed from outfits before deletion.
 - `413 PAYLOAD_TOO_LARGE`: Uploaded image exceeds the 5 MB limit.
 - `502 MEDIA_UPLOAD_FAILED`: Cloudinary upload failed (no database row is created).
+
+## Wardrobe Organization: Tags, Favourites, Search, Filters & Sorting (Phase 8.3)
+
+### Tags (`POST` & `PATCH /api/v1/clothing`)
+
+- Accepts `tags` as a JSON array, repeated `multipart/form-data` fields, or a comma-separated string.
+- Normalizes tag names (`trim().toLowerCase()`), deduplicates, enforces at most 15 tags per item and 50 characters per tag, and syncs `tags` + `clothing_item_tags` atomically inside a PostgreSQL transaction.
+- Sending `tags: []` or `tags: ""` on `PATCH /api/v1/clothing/:id` clears all tag associations for that item.
+- Tags are strictly user-scoped (`UNIQUE (user_id, name)` + composite foreign key `(tag_id, user_id)`).
+
+### Favourites
+
+- Toggle favourite status via `PATCH /api/v1/clothing/:id` (`isFavourite: true | false`) or set `isFavourite` on `POST /api/v1/clothing`.
+- Filter favourites via `GET /api/v1/clothing?favourite=true` (or `false`).
+
+### Search, Filters, Sorting & Pagination (`GET /api/v1/clothing`)
+
+| Query Param | Type / Values | Description |
+|---|---|---|
+| `search` | string (max 100 chars) | Case-insensitive `ILIKE` match on `name`, `brand`, `color`, `notes`, and assigned `tags` (with `\`/`%`/`_` wildcard escaping and `EXISTS` to prevent duplicate rows). |
+| `category` | `tops`, `bottoms`, `outerwear`, `dresses`, `ethnic_wear`, `footwear`, `accessories` | Filter by category. |
+| `color` | string (max 50 chars) | Case-insensitive colour filter. |
+| `fit` | `slim`, `regular`, `tailored`, `relaxed`, `oversized`, `draped`, `cropped` | Filter by fit. |
+| `season` | `all_season`, `autumn_winter`, `spring_summer` | Filter by season. |
+| `gender` | `unisex`, `womens`, `mens` | Optional inclusive gender filter. |
+| `favourite` | `true` \| `false` | Filter by favourite status. |
+| `tag` | string (max 50 chars) | Filter by normalized user-scoped tag name. |
+| `sort` | `newest` (default) \| `oldest` \| `name_asc` | Allowlisted SQL sort expression with deterministic `id` tie-breaker. |
+| `page` | integer >= 1 (default `1`) | Page number. |
+| `limit` | integer `1..50` (default `12`) | Page size. |
+
+**Example Request:**
+
+```bash
+curl "http://localhost:5000/api/v1/clothing?search=atelier&category=tops&favourite=true&tag=minimal&sort=name_asc&page=1&limit=12" \
+  -b cookies.txt
+```

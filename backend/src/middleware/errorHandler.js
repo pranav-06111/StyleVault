@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { redactSensitive } from '../utils/redact.js';
 
 /**
  * Centralized Express error-handling middleware.
@@ -23,7 +24,11 @@ export function errorHandler(err, _req, res, _next) {
     details = [];
   } else if (!err.isOperational) {
     if (!env.isTest) {
-      console.error('Unhandled error:', err);
+      console.error('Unhandled error:', {
+        name: err?.name || 'Error',
+        code: err?.code || null,
+        message: redactSensitive(err?.message || 'Unknown error'),
+      });
     }
     statusCode = 500;
     code = 'INTERNAL_SERVER_ERROR';

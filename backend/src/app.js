@@ -1,8 +1,10 @@
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { env } from './config/env.js';
+import { requireCsrfProtection } from './middleware/csrf.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import apiV1Routes from './routes/index.js';
@@ -12,9 +14,15 @@ import { AppError } from './utils/AppError.js';
  * Creates and configures the Express application without binding a network port.
  * Separating app creation from server.js enables fast HTTP testing with supertest.
  */
-export function createApp(config = env) {
+export function createApp(config = env, options = {}) {
   const app = express();
   app.locals.config = config;
+  if (options.dbPool) {
+    app.locals.dbPool = options.dbPool;
+  }
+  if (options.authRateLimiter) {
+    app.locals.authRateLimiter = options.authRateLimiter;
+  }
 
   app.use(helmet());
 
@@ -37,6 +45,8 @@ export function createApp(config = env) {
 
   app.use(express.json({ limit: config.jsonBodyLimit }));
   app.use(express.urlencoded({ extended: true, limit: config.jsonBodyLimit }));
+  app.use(cookieParser());
+  app.use(requireCsrfProtection);
 
   app.use('/api/v1', apiV1Routes);
 

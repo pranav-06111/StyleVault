@@ -10,7 +10,7 @@ Node.js + Express + PostgreSQL (Neon) REST API for **StyleVault** (ES Modules, J
 cd backend
 npm install
 cp .env.example .env
-# Populate DATABASE_URL and DIRECT_DATABASE_URL in .env
+# Populate DATABASE_URL, DIRECT_DATABASE_URL, and JWT_ACCESS_SECRET in .env
 npm run migrate
 npm run dev
 ```
@@ -27,7 +27,7 @@ npm run dev
 | `npm start` | `node src/server.js` | Starts the API server in standard/production mode. |
 | `npm run migrate` | `node src/db/migrate.js` | Applies all pending SQL migrations using `DIRECT_DATABASE_URL`. |
 | `npm run migrate:status` | `node src/db/migrate.js --status` | Displays applied and pending migrations without modifying the database. |
-| `npm test` | `node --test tests/**/*.test.js` | Runs all automated unit, API, and migration tests. |
+| `npm test` | `node --test tests/**/*.test.js` | Runs all unit, API, and isolated Neon integration tests. |
 
 ---
 
@@ -39,67 +39,53 @@ Copy `.env.example` to `.env` (never commit `.env` to Git):
 |---|---|---|---|
 | `PORT` | No | `5000` | HTTP port the Express server listens on (`1–65535`). |
 | `NODE_ENV` | No | `development` | Runtime environment (`development`, `test`, or `production`). |
-| `ALLOWED_ORIGINS` | Yes in `production` | `http://localhost:5173` | Comma-separated list of allowed frontend origins for CORS. |
+| `ALLOWED_ORIGINS` | Yes in `production` | `http://localhost:5173` | Comma-separated list of allowed frontend origins for CORS & CSRF checks. |
 | `JSON_BODY_LIMIT` | No | `100kb` | Maximum allowed JSON / URL-encoded request body size. |
 | `DATABASE_URL` | Yes (`dev`/`prod`) | — | Neon **pooled** PostgreSQL connection string for runtime queries. |
 | `DIRECT_DATABASE_URL` | Yes (`dev`/`prod`) | — | Neon **direct** (non-pooled) connection string for migrations & advisory locks. |
-| `TEST_DATABASE_URL` | No | — | Isolated test database / Neon test branch URL for destructive integration tests. |
-| `DB_POOL_MAX` | No | `10` | Maximum clients in the `pg.Pool` (`1–50`). |
-| `DB_IDLE_TIMEOUT_MS` | No | `30000` | Idle client timeout in milliseconds. |
-| `DB_CONNECTION_TIMEOUT_MS` | No | `5000` | Connection acquisition timeout in milliseconds. |
+| `TEST_DATABASE_URL` | No | — | Isolated test database / Neon test branch URL for integration tests. |
+| `JWT_ACCESS_SECRET` | Yes (`dev`/`prod`) | — | Random secret (`>= 32` chars) for signing HS256 JWT access tokens. |
+| `JWT_ACCESS_EXPIRES_IN` | No | `15m` | Short-lived access token lifetime. |
+| `JWT_REFRESH_EXPIRES_DAYS` | No | `7` | Refresh token / session lifetime in days. |
+| `JWT_ISSUER` | No | `stylevault-api` | Expected JWT `iss` claim. |
+| `JWT_AUDIENCE` | No | `stylevault-client` | Expected JWT `aud` claim. |
+| `BCRYPT_COST` | No | `12` | `bcrypt` salt rounds (`4–14`). |
+| `COOKIE_SAMESITE` | No | `lax` | Cookie `SameSite` policy (`lax`, `strict`, or `none`). |
+| `AUTH_RATE_LIMIT_WINDOW_MS` | No | `900000` | Auth rate-limiter window (15 min default). |
+| `AUTH_RATE_LIMIT_MAX` | No | `10` | Max auth requests per IP per window. |
 
 ---
 
-## 4. Neon PostgreSQL: Pooled vs. Direct Connections & Security
+## 4. Authentication Endpoints & Lifecycle
 
-- **Pooled (`DATABASE_URL`):** Connects through Neon's PgBouncer pooler (`-pooler` hostname). Used by `src/config/db.js` for application queries (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) to handle concurrent requests efficiently.
-- **Direct (`DIRECT_DATABASE_URL`):** Connects directly to PostgreSQL without transaction pooling. Used by `src/db/migrate.js` so DDL statements and session-level `pg_advisory_lock` calls execute reliably.
-- **TLS / SSL Verification:** `src/config/db.js` enforces `{ rejectUnauthorized: true }` for all remote PostgreSQL hosts (such as Neon).
-- **Least-Privilege Role Strategy:** Run migrations with a privileged owner/migration role (`DIRECT_DATABASE_URL`), while running the production API (`DATABASE_URL`) with a restricted application role granted only `SELECT`, `INSERT`, `UPDATE`, `DELETE` on application tables (no `CREATE`, `DROP`, or `ALTER` privileges).
+| Method & Path | Auth | Rate Limited | Purpose |
+|---|---|---|---|
+| `GET /api/v1/auth/csrf` | Public | No | Issues a `csrf_token` cookie and returns `{ csrfToken }` for cross-domain SPAs (`200`). |
+| `POST /api/v1/auth/register` | Public | Yes | Registers user, hashes password (`bcrypt`), creates session, sets cookies (`201`). |
+| `POST /api/v1/auth/login` | Public | Yes | Verifies credentials, creates session, sets cookies (`200`). |
+| `POST /api/v1/auth/refresh` | `refresh_token` cookie | Yes | Atomically rotates refresh token in `sessions`; detects reuse (`200` / `401`). |
+| `POST /api/v1/auth/logout` | Optional cookie | No | Revokes current session in `sessions` and clears auth cookies (`200`). |
+| `GET /api/v1/auth/me` | Required (`requireAuth`) | No | Returns authenticated user's public profile (`200`). |
+| `PATCH /api/v1/users/me/password` | Required (`requireAuth`) | No | Verifies `currentPassword`, updates hash, revokes all other sessions (`200`). |
 
----
+### Token, Cookie & Session Architecture
+- **Access Token (`access_token` cookie):** Short-lived (`15m`) HS256 JWT containing `sub` (`user.id`), `sid` (`session.id`), `email`, `iss`, and `aud`. Scoped to `Path=/api/v1`, `HttpOnly`, `Secure` in production.
+- **Refresh Token (`refresh_token` cookie):** High-entropy opaque token scoped to `Path=/api/v1/auth`, `HttpOnly`, `Secure` in production. Only its **SHA-256 hash** is stored in `sessions.refresh_token_hash`.
+- **Refresh-Token Rotation & Reuse Detection:** `POST /api/v1/auth/refresh` locks the session row (`SELECT ... FOR UPDATE`), marks the old session revoked, and issues a new session + token pair. Replaying an already-revoked token triggers `revokeAllUserSessions` for that user.
+- **Immediate Session Revocation:** `requireAuth` checks `sessions.revoked_at IS NULL` in PostgreSQL, so logout, password change (for other sessions), and reuse detection immediately invalidate associated access tokens.
 
-## 5. Database Migrations
-
-Migrations live in `src/db/migrations/` as raw PostgreSQL SQL files (e.g., `001_initial_schema.sql`) and are tracked in `schema_migrations` with SHA-256 checksums:
-
-```bash
-npm run migrate:status   # Inspect pending/applied migrations
-npm run migrate          # Apply pending migrations in transactions
-```
-
----
-
-## 6. Installed Dependencies
-
-### Production Dependencies
-- **`express`**: Web framework for routing, middleware pipelines, and JSON HTTP responses.
-- **`pg`**: PostgreSQL client (`node-postgres`) for connection pooling, parameterized queries, and transactions.
-- **`dotenv`**: Loads environment variables from `.env` into `process.env`.
-- **`cors`**: Configures Cross-Origin Resource Sharing with an explicit origin allowlist and `credentials: true`.
-- **`helmet`**: Sets secure HTTP response headers.
-- **`morgan`**: Logs incoming HTTP requests in `development` mode.
-- **`zod`**: Validates environment variables and incoming request payloads.
-
-### Development Dependencies
-- **`supertest`**: Sends in-memory HTTP requests to the Express `app` during automated tests.
+### Production Security Considerations
+- **Same-Site vs. Cross-Site Cookies:** Use `COOKIE_SAMESITE=lax` when frontend and backend share a root domain (e.g., `app.example.com` & `api.example.com`). If deployed on unrelated domains, `COOKIE_SAMESITE=none` (requires HTTPS `Secure`) must be paired with `GET /api/v1/auth/csrf` (the frontend fetches `csrfToken` via JSON and echoes it in `X-CSRF-Token` without needing to read backend cookies via `document.cookie`).
+- **PostgreSQL TLS Compatibility:** `src/config/db.js` enforces `{ rejectUnauthorized: true }` for remote hosts. Using `?sslmode=verify-full` in Neon URLs avoids `pg`'s future-v9 deprecation warning for `sslmode=require` while maintaining strict certificate and hostname verification.
+- **Least-Privilege DB Roles:** Run migrations with `DIRECT_DATABASE_URL` (owner) and runtime queries with a restricted role (`SELECT`, `INSERT`, `UPDATE`, `DELETE` only).
 
 ---
 
-## 7. Health-Check Endpoint
-
-- **Endpoint:** `GET /api/v1/health`
-- **Healthy (`200 OK`):** Reports `status: "ok"` and `database: "connected"` (or `"not_configured"` in DB-less unit test mode).
-- **Unavailable (`503 Service Unavailable`):** Returns `{ success: false, error: { code: "DATABASE_UNAVAILABLE", message: "Database connection is unavailable.", details: [] } }` without exposing internal database errors.
-
----
-
-## 8. Testing Instructions
+## 5. Testing Instructions
 
 ```bash
 cd backend
 npm test
 ```
 
-- Unit, API, and mocked migration/transaction tests run without modifying any database.
-- To run live destructive PostgreSQL integration tests (migrations, constraints, rollbacks), set `TEST_DATABASE_URL` to a dedicated Neon test branch or local test database before running `npm test`. Never point `TEST_DATABASE_URL` at your development or production database.
+- Set `TEST_DATABASE_URL` to a dedicated Neon test branch to run all live PostgreSQL and authentication integration tests. Never point `TEST_DATABASE_URL` at your development or production database.

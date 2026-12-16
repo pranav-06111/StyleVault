@@ -26,6 +26,15 @@ const envSchema = z
     DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
     DB_IDLE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300000).default(30000),
     DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(5000),
+    JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters.').optional(),
+    JWT_ACCESS_EXPIRES_IN: z.string().trim().min(1).default('15m'),
+    JWT_REFRESH_EXPIRES_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+    JWT_ISSUER: z.string().trim().min(1).default('stylevault-api'),
+    JWT_AUDIENCE: z.string().trim().min(1).default('stylevault-client'),
+    BCRYPT_COST: z.coerce.number().int().min(4).max(14).default(12),
+    COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+    AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3600000).default(900000),
+    AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(10),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' && (!data.ALLOWED_ORIGINS || !data.ALLOWED_ORIGINS.trim())) {
@@ -49,6 +58,13 @@ const envSchema = z
           code: 'custom',
           path: ['DIRECT_DATABASE_URL'],
           message: 'DIRECT_DATABASE_URL is required in development and production.',
+        });
+      }
+      if (!data.JWT_ACCESS_SECRET) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['JWT_ACCESS_SECRET'],
+          message: 'JWT_ACCESS_SECRET is required in development and production.',
         });
       }
     }
@@ -92,6 +108,17 @@ export function parseEnv(rawEnv = process.env) {
     dbPoolMax: parsed.data.DB_POOL_MAX,
     dbIdleTimeoutMs: parsed.data.DB_IDLE_TIMEOUT_MS,
     dbConnectionTimeoutMs: parsed.data.DB_CONNECTION_TIMEOUT_MS,
+    jwtAccessSecret:
+      parsed.data.JWT_ACCESS_SECRET ??
+      (parsed.data.NODE_ENV === 'test' ? 'test-only-jwt-access-secret-minimum-32-chars' : null),
+    jwtAccessExpiresIn: parsed.data.JWT_ACCESS_EXPIRES_IN,
+    jwtRefreshExpiresDays: parsed.data.JWT_REFRESH_EXPIRES_DAYS,
+    jwtIssuer: parsed.data.JWT_ISSUER,
+    jwtAudience: parsed.data.JWT_AUDIENCE,
+    bcryptCost: parsed.data.BCRYPT_COST,
+    cookieSameSite: parsed.data.COOKIE_SAMESITE,
+    authRateLimitWindowMs: parsed.data.AUTH_RATE_LIMIT_WINDOW_MS,
+    authRateLimitMax: parsed.data.AUTH_RATE_LIMIT_MAX,
     isProduction: parsed.data.NODE_ENV === 'production',
     isDevelopment: parsed.data.NODE_ENV === 'development',
     isTest: parsed.data.NODE_ENV === 'test',

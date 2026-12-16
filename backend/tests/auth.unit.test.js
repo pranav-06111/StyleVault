@@ -126,6 +126,9 @@ describe('CSRF & Origin Protection Middleware', () => {
       DIRECT_DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
       JWT_ACCESS_SECRET: 'c'.repeat(64),
       COOKIE_SAMESITE: 'none',
+      CLOUDINARY_CLOUD_NAME: 'demo',
+      CLOUDINARY_API_KEY: 'key',
+      CLOUDINARY_API_SECRET: 'secret',
     });
 
     const app = createApp(crossSiteConfig);

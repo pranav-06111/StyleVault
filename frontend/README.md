@@ -60,4 +60,5 @@ All visual tokens in `tailwind.config.js` and `src/styles/tokens.css` are derive
 ## Asset Licensing & Known Limitations
 
 - Original Google Stitch exports remain ignored locally under `design/stitch-export/` and are not redistributed.
-- Screens for Landing, Auth, Dashboard, Wardrobe, Add Clothing, Outfit Studio, Lookbook, and Profile Settings are routed placeholders in Phase 9.1 and will be implemented in Phases 9.2–9.8.
+- **Phase 9.2 Editorial Landing Page**: Implemented in `src/pages/LandingPage.jsx` and `src/features/landing/` (`LandingHeader`, `LandingHero`, `FeatureShowcaseStrip`, `EditorialCampaignSection`, `CapabilitiesStrip`, `DailyRotationSection`), using project-owned monochromatic editorial SVG assets in `src/assets/editorial/` to preserve Stitch's aspect ratios and composition without redistributing unverified external photography.
+- Screens for Auth, Dashboard, Wardrobe, Add Clothing, Outfit Studio, Lookbook, and Profile Settings are routed placeholders and will be implemented in Phases 9.3–9.8.

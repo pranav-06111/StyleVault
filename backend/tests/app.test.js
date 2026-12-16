@@ -29,6 +29,36 @@ describe('StyleVault API Foundation', () => {
     assert.ok(res.headers['x-content-type-options']);
   });
 
+  it('GET /api/v1/health returns 200 with database connected when DB check succeeds', async () => {
+    const dbApp = createApp(testConfig);
+    dbApp.locals.healthOverrides = {
+      databaseUrl: 'postgresql://user:pass@localhost:5432/stylevault',
+      dbCheck: async () => true,
+    };
+
+    const res = await request(dbApp).get('/api/v1/health');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.success, true);
+    assert.equal(res.body.data.database, 'connected');
+  });
+
+  it('GET /api/v1/health returns 503 DATABASE_UNAVAILABLE without leaking internal errors', async () => {
+    const dbApp = createApp(testConfig);
+    dbApp.locals.healthOverrides = {
+      databaseUrl: 'postgresql://user:supersecret@localhost:5432/stylevault',
+      dbCheck: async () => {
+        throw new Error('password authentication failed for user "supersecret"');
+      },
+    };
+
+    const res = await request(dbApp).get('/api/v1/health');
+    assert.equal(res.status, 503);
+    assert.equal(res.body.success, false);
+    assert.equal(res.body.error.code, 'DATABASE_UNAVAILABLE');
+    assert.equal(res.body.error.message, 'Database connection is unavailable.');
+    assert.equal(JSON.stringify(res.body).includes('supersecret'), false);
+  });
+
   it('returns standardized 404 JSON for undefined routes', async () => {
     const res = await request(app).get('/api/v1/does-not-exist');
 

@@ -310,7 +310,11 @@ describe('Authorization & Ownership Integration Tests (Isolated Neon TEST_DATABA
     const status = await getMigrationStatus(pool);
     assert.deepEqual(
       status.map((s) => `${s.filename}:${s.status}`),
-      ['001_initial_schema.sql:applied', '002_enforce_resource_ownership.sql:applied']
+      [
+        '001_initial_schema.sql:applied',
+        '002_enforce_resource_ownership.sql:applied',
+        '003_media_cleanup_queue.sql:applied',
+      ]
     );
   });
 });

@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell.jsx';
+import { LandingPage } from './pages/LandingPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { PlaceholderPage } from './pages/PlaceholderPage.jsx';
 import { ShowcasePage } from './pages/ShowcasePage.jsx';
@@ -8,18 +9,11 @@ import { ProtectedRoute } from './routes/ProtectedRoute.jsx';
 export default function App() {
   return (
     <Routes>
+      {/* Stitch-faithful Editorial Landing Page */}
+      <Route path="/" element={<LandingPage />} />
+
       <Route element={<AppShell />}>
         {/* Public Routes */}
-        <Route
-          path="/"
-          element={
-            <PlaceholderPage
-              eyebrow="STYLEVAULT · ARCHIVE 01"
-              title="YOUR WARDROBE. YOUR RULES."
-              description="Editorial landing page will be implemented in Phase 9.2."
-            />
-          }
-        />
         <Route
           path="/login"
           element={

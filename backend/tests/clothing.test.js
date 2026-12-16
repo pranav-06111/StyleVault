@@ -145,6 +145,20 @@ describe('Clothing Validation & Compensation Unit Tests', () => {
         }
         throw new Error('Simulated DB update failure');
       },
+      async connect() {
+        return {
+          async query(sql) {
+            if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
+              return { rows: [] };
+            }
+            if (sql.includes('SELECT *')) {
+              return { rows: [existingRow] };
+            }
+            throw new Error('Simulated DB update failure');
+          },
+          release() {},
+        };
+      },
     };
 
     await assert.rejects(

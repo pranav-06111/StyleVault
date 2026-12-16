@@ -53,3 +53,16 @@ export async function updatePasswordHash(userId, passwordHash, client = getPool(
   );
   return rows[0] ?? null;
 }
+
+export async function updateUserProfile(userId, { name, email }, client = getPool()) {
+  const { rows } = await client.query(
+    `UPDATE users
+     SET name = COALESCE($2, name),
+         email = COALESCE($3, email),
+         updated_at = NOW()
+     WHERE id = $1
+     RETURNING id, name, email, created_at, updated_at`,
+    [userId, name ?? null, email ?? null]
+  );
+  return rows[0] ?? null;
+}

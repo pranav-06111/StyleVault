@@ -66,6 +66,7 @@ Copy `.env.example` to `.env` (never commit `.env` to Git):
 | `POST /api/v1/auth/refresh` | `refresh_token` cookie | Yes | Atomically rotates refresh token in `sessions`; detects reuse (`200` / `401`). |
 | `POST /api/v1/auth/logout` | Optional cookie | No | Revokes current session in `sessions` and clears auth cookies (`200`). |
 | `GET /api/v1/auth/me` | Required (`requireAuth`) | No | Returns authenticated user's public profile (`200`). |
+| `PATCH /api/v1/users/me` | Required (`requireAuth`) | No | Updates `name` and/or `email` (`email` change requires `currentPassword` + revokes other sessions) (`200`). |
 | `PATCH /api/v1/users/me/password` | Required (`requireAuth`) | No | Verifies `currentPassword`, updates hash, revokes all other sessions (`200`). |
 
 ### Token, Cookie & Session Architecture
@@ -81,11 +82,22 @@ Copy `.env.example` to `.env` (never commit `.env` to Git):
 
 ---
 
-## 5. Testing Instructions
+## 5. Authorization & Resource Ownership
+
+- **Authentication vs. Authorization:** Authentication (`requireAuth`) verifies *who* the caller is via `access_token` + active `sessions` row. Authorization ensures the authenticated user can only read, modify, or delete *their own* resources (`req.user.id`).
+- **User-Scoped Repositories:** Every query in `src/repositories/clothing.repo.js`, `tag.repo.js`, and `outfit.repo.js` scopes `SELECT`, `UPDATE`, and `DELETE` by `user_id = req.user.id` and never trusts client-supplied `userId` values. Missing or unowned records return `404 NOT_FOUND` via `assertOwnedResource` (`src/utils/ownership.js`) to avoid disclosing resource existence.
+- **Database-Level Composite Foreign Keys (`002_enforce_resource_ownership.sql`):**
+  - `clothing_items`, `tags`, and `outfits` carry `UNIQUE (id, user_id)` constraints.
+  - `clothing_item_tags` and `outfit_items` carry `user_id` and composite foreign keys referencing `(id, user_id)` with `ON DELETE CASCADE`, making cross-user tag or outfit-item links impossible even at the PostgreSQL level.
+- **Mass-Assignment Protection:** `PATCH /api/v1/users/me` uses strict Zod validation (`.strict()`) so unknown fields (`id`, `password_hash`, `role`) are rejected with `400 VALIDATION_ERROR`.
+
+---
+
+## 6. Testing Instructions
 
 ```bash
 cd backend
 npm test
 ```
 
-- Set `TEST_DATABASE_URL` to a dedicated Neon test branch to run all live PostgreSQL and authentication integration tests. Never point `TEST_DATABASE_URL` at your development or production database.
+- Set `TEST_DATABASE_URL` to a dedicated Neon test branch to run all live PostgreSQL, authentication, and cross-user authorization integration tests. Never point `TEST_DATABASE_URL` at your development or production database.

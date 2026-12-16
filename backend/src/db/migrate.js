@@ -141,7 +141,7 @@ export async function runMigrations(pool, migrationsDir = DEFAULT_MIGRATIONS_DIR
 
 async function main() {
   const isStatusOnly = process.argv.includes('--status');
-  const pool = createPool(env.directDatabaseUrl, { max: 1 });
+  const pool = createPool(env.directDatabaseUrl, { max: 1, connectionTimeoutMillis: 15000 });
 
   try {
     if (isStatusOnly) {

@@ -51,6 +51,19 @@ export function mapDatabaseError(err) {
   }
 }
 
+export function normalizeConnectionStringSsl(connectionString) {
+  const parsed = new URL(connectionString);
+  const host = parsed.hostname.toLowerCase();
+  const isLocal = host === 'localhost' || host === '127.0.0.1';
+  const sslMode = parsed.searchParams.get('sslmode')?.toLowerCase();
+
+  if (!isLocal && (!sslMode || ['prefer', 'require', 'verify-ca'].includes(sslMode))) {
+    parsed.searchParams.set('sslmode', 'verify-full');
+  }
+
+  return parsed.toString();
+}
+
 /**
  * Creates a configured pg.Pool instance for a given connection string.
  */
@@ -59,12 +72,14 @@ export function createPool(connectionString, overrides = {}) {
     throw new AppError(500, 'DATABASE_NOT_CONFIGURED', 'Database connection string is not configured.');
   }
 
+  const normalizedUrl = normalizeConnectionStringSsl(connectionString);
+
   const pool = new Pool({
-    connectionString,
+    connectionString: normalizedUrl,
     max: overrides.max ?? env.dbPoolMax,
     idleTimeoutMillis: overrides.idleTimeoutMillis ?? env.dbIdleTimeoutMs,
     connectionTimeoutMillis: overrides.connectionTimeoutMillis ?? env.dbConnectionTimeoutMs,
-    ssl: overrides.ssl ?? resolveSslConfig(connectionString),
+    ssl: overrides.ssl ?? resolveSslConfig(normalizedUrl),
   });
 
   pool.on('error', (err) => {

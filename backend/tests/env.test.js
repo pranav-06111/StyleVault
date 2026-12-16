@@ -4,6 +4,11 @@ import { parseEnv } from '../src/config/env.js';
 
 const VALID_DB = 'postgresql://user:pass@localhost:5432/stylevault_dev';
 const VALID_JWT = 'a'.repeat(32);
+const VALID_CLOUD = {
+  CLOUDINARY_CLOUD_NAME: 'demo-cloud',
+  CLOUDINARY_API_KEY: '123456789',
+  CLOUDINARY_API_SECRET: 'demo-secret',
+};
 
 describe('Environment Configuration (parseEnv)', () => {
   it('parses valid development defaults with database URLs', () => {
@@ -12,6 +17,7 @@ describe('Environment Configuration (parseEnv)', () => {
       DATABASE_URL: VALID_DB,
       DIRECT_DATABASE_URL: VALID_DB,
       JWT_ACCESS_SECRET: VALID_JWT,
+      ...VALID_CLOUD,
     });
     assert.equal(config.nodeEnv, 'development');
     assert.equal(config.port, 5000);
@@ -43,6 +49,7 @@ describe('Environment Configuration (parseEnv)', () => {
       DATABASE_URL: VALID_DB,
       DIRECT_DATABASE_URL: VALID_DB,
       JWT_ACCESS_SECRET: VALID_JWT,
+      ...VALID_CLOUD,
       DB_POOL_MAX: '20',
       DB_IDLE_TIMEOUT_MS: '15000',
       DB_CONNECTION_TIMEOUT_MS: '3000',
@@ -90,8 +97,22 @@ describe('Environment Configuration (parseEnv)', () => {
           DATABASE_URL: VALID_DB,
           DIRECT_DATABASE_URL: VALID_DB,
           JWT_ACCESS_SECRET: VALID_JWT,
+          ...VALID_CLOUD,
         }),
       /ALLOWED_ORIGINS is required in production/
+    );
+  });
+
+  it('throws if Cloudinary credentials are missing in development or production', () => {
+    assert.throws(
+      () =>
+        parseEnv({
+          NODE_ENV: 'development',
+          DATABASE_URL: VALID_DB,
+          DIRECT_DATABASE_URL: VALID_DB,
+          JWT_ACCESS_SECRET: VALID_JWT,
+        }),
+      /CLOUDINARY_CLOUD_NAME/
     );
   });
 
@@ -124,6 +145,7 @@ describe('Environment Configuration (parseEnv)', () => {
           DATABASE_URL: VALID_DB,
           DIRECT_DATABASE_URL: VALID_DB,
           JWT_ACCESS_SECRET: VALID_JWT,
+          ...VALID_CLOUD,
         }),
       /ALLOWED_ORIGINS contains invalid URL/
     );

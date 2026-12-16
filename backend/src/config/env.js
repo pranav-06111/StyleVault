@@ -35,6 +35,11 @@ const envSchema = z
     COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
     AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3600000).default(900000),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(10),
+    CLOUDINARY_CLOUD_NAME: z.string().trim().min(1).optional(),
+    CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
+    CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
+    MAX_IMAGE_SIZE_MB: z.coerce.number().int().min(1).max(20).default(5),
+    CLOUDINARY_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' && (!data.ALLOWED_ORIGINS || !data.ALLOWED_ORIGINS.trim())) {
@@ -65,6 +70,13 @@ const envSchema = z
           code: 'custom',
           path: ['JWT_ACCESS_SECRET'],
           message: 'JWT_ACCESS_SECRET is required in development and production.',
+        });
+      }
+      if (!data.CLOUDINARY_CLOUD_NAME || !data.CLOUDINARY_API_KEY || !data.CLOUDINARY_API_SECRET) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CLOUDINARY_CLOUD_NAME'],
+          message: 'CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET are required in development and production.',
         });
       }
     }
@@ -119,6 +131,11 @@ export function parseEnv(rawEnv = process.env) {
     cookieSameSite: parsed.data.COOKIE_SAMESITE,
     authRateLimitWindowMs: parsed.data.AUTH_RATE_LIMIT_WINDOW_MS,
     authRateLimitMax: parsed.data.AUTH_RATE_LIMIT_MAX,
+    cloudinaryCloudName: parsed.data.CLOUDINARY_CLOUD_NAME ?? null,
+    cloudinaryApiKey: parsed.data.CLOUDINARY_API_KEY ?? null,
+    cloudinaryApiSecret: parsed.data.CLOUDINARY_API_SECRET ?? null,
+    maxImageSizeBytes: parsed.data.MAX_IMAGE_SIZE_MB * 1024 * 1024,
+    cloudinarySignedUrlTtlSeconds: parsed.data.CLOUDINARY_SIGNED_URL_TTL_SECONDS,
     isProduction: parsed.data.NODE_ENV === 'production',
     isDevelopment: parsed.data.NODE_ENV === 'development',
     isTest: parsed.data.NODE_ENV === 'test',

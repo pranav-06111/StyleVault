@@ -53,6 +53,11 @@ Copy `.env.example` to `.env` (never commit `.env` to Git):
 | `COOKIE_SAMESITE` | No | `lax` | Cookie `SameSite` policy (`lax`, `strict`, or `none`). |
 | `AUTH_RATE_LIMIT_WINDOW_MS` | No | `900000` | Auth rate-limiter window (15 min default). |
 | `AUTH_RATE_LIMIT_MAX` | No | `10` | Max auth requests per IP per window. |
+| `CLOUDINARY_CLOUD_NAME` | Yes (`dev`/`prod`) | — | Cloudinary cloud name for private image storage. |
+| `CLOUDINARY_API_KEY` | Yes (`dev`/`prod`) | — | Cloudinary API key. |
+| `CLOUDINARY_API_SECRET` | Yes (`dev`/`prod`) | — | Cloudinary API secret (never commit or log). |
+| `MAX_IMAGE_SIZE_MB` | No | `5` | Max garment image upload size in megabytes (`1–20`). |
+| `CLOUDINARY_SIGNED_URL_TTL_SECONDS` | No | `900` | Signed image URL expiration in seconds (`60–86400`). |
 
 ---
 
@@ -93,7 +98,19 @@ Copy `.env.example` to `.env` (never commit `.env` to Git):
 
 ---
 
-## 6. Testing Instructions
+## 6. Cloudinary & Image Upload Infrastructure
+
+- **Configuration (`src/config/cloudinary.js`):** Initializes `cloudinary` v2 with `secure: true` (HTTPS only).
+- **Upload Validation (`src/middleware/upload.js` & `src/utils/imageValidation.js`):** Uses `multer.memoryStorage()` (max `5 MB` default), checks declared MIME type (`image/jpeg`, `image/png`, `image/webp`), verifies actual magic bytes via `file-type`, and validates container/chunk structure to reject corrupted or truncated images (`400 CORRUPTED_IMAGE`).
+- **Private Storage & Expiring Signed Delivery (`src/services/media.service.js`):**
+  - Uploads garments to `stylevault/users/<userId>/` with `type: 'authenticated'` so assets are never publicly guessable.
+  - `getSignedImageUrl()` uses `cloudinary.utils.private_download_url()` with `expires_at` (`CLOUDINARY_SIGNED_URL_TTL_SECONDS`, `1–86400s`), enforcing real URL expiration on Cloudinary's free plan without requiring paid `auth_token` CDN add-ons.
+  - **Bandwidth & CDN Cache Notes:** `private_download_url()` serves original authenticated bytes through Cloudinary's signed download endpoint (counts toward account bandwidth; client-side/browser caching is bounded by short TTLs). `deleteGarmentImage()` passes `invalidate: true` to purge CDN edge caches on deletion, though brief edge propagation delays (~seconds) can occur.
+  - **Development API Key Permissions:** Use a scoped API key with Programmable Media upload/delete permissions under `stylevault/users/*` rather than unrestricted admin access.
+
+---
+
+## 7. Testing Instructions
 
 ```bash
 cd backend

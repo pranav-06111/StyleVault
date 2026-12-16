@@ -23,6 +23,9 @@ export function createApp(config = env, options = {}) {
   if (options.authRateLimiter) {
     app.locals.authRateLimiter = options.authRateLimiter;
   }
+  if (options.mediaService) {
+    app.locals.mediaService = options.mediaService;
+  }
 
   app.use(helmet());
 

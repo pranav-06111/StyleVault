@@ -18,6 +18,9 @@ export function uploadSingleImage({ fieldName = 'image', required = true } = {})
       limits: {
         fileSize: config.maxImageSizeBytes,
         files: 1,
+        fields: 20,
+        fieldSize: 16 * 1024,
+        parts: 25,
       },
       fileFilter(_req, file, cb) {
         if (!ALLOWED_IMAGE_MIME_TYPES.has(file.mimetype)) {

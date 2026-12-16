@@ -314,6 +314,7 @@ describe('Authorization & Ownership Integration Tests (Isolated Neon TEST_DATABA
         '001_initial_schema.sql:applied',
         '002_enforce_resource_ownership.sql:applied',
         '003_media_cleanup_queue.sql:applied',
+        '004_harden_media_cleanup_queue.sql:applied',
       ]
     );
   });

@@ -7,6 +7,7 @@ import {
   updateClothingHandler,
 } from '../controllers/clothing.controller.js';
 import { requireAuth } from '../middleware/auth.js';
+import { dynamicUploadRateLimiter } from '../middleware/rateLimit.js';
 import { uploadSingleImage } from '../middleware/upload.js';
 import { validate } from '../middleware/validate.js';
 import {
@@ -24,6 +25,7 @@ router.get('/', validate(listClothingSchema), listClothingHandler);
 
 router.post(
   '/',
+  dynamicUploadRateLimiter,
   uploadSingleImage({ fieldName: 'image', required: true }),
   validate(createClothingSchema),
   createClothingHandler
@@ -33,6 +35,7 @@ router.get('/:id', validate(clothingIdParamSchema), getClothingByIdHandler);
 
 router.patch(
   '/:id',
+  dynamicUploadRateLimiter,
   validate(clothingIdParamSchema),
   uploadSingleImage({ fieldName: 'image', required: false }),
   validate(updateClothingSchema),

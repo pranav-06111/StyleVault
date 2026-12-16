@@ -39,25 +39,118 @@ export async function createClothingItem(
   return rows[0];
 }
 
+const SORT_EXPRESSIONS = Object.freeze({
+  newest: 'c.created_at DESC, c.id DESC',
+  oldest: 'c.created_at ASC, c.id ASC',
+  name_asc: 'LOWER(c.name) ASC, c.created_at DESC, c.id DESC',
+});
+
+function escapeLikePattern(value) {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
 export async function findClothingItemsByUser(
   userId,
-  { limit = 12, offset = 0 } = {},
+  {
+    limit = 12,
+    offset = 0,
+    search,
+    category,
+    color,
+    fit,
+    season,
+    gender,
+    favourite,
+    tag,
+    sort = 'newest',
+  } = {},
   client = getPool()
 ) {
+  const conditions = ['c.user_id = $1'];
+  const filterParams = [userId];
+
+  if (category !== undefined) {
+    filterParams.push(category);
+    conditions.push(`c.category = $${filterParams.length}`);
+  }
+
+  if (color !== undefined) {
+    filterParams.push(color.trim().toLowerCase());
+    conditions.push(`LOWER(c.color) = $${filterParams.length}`);
+  }
+
+  if (fit !== undefined) {
+    filterParams.push(fit);
+    conditions.push(`c.fit = $${filterParams.length}`);
+  }
+
+  if (season !== undefined) {
+    filterParams.push(season);
+    conditions.push(`c.season = $${filterParams.length}`);
+  }
+
+  if (gender !== undefined) {
+    filterParams.push(gender);
+    conditions.push(`c.gender = $${filterParams.length}`);
+  }
+
+  if (favourite !== undefined) {
+    filterParams.push(favourite);
+    conditions.push(`c.is_favourite = $${filterParams.length}`);
+  }
+
+  if (tag !== undefined) {
+    filterParams.push(tag.trim().toLowerCase());
+    conditions.push(`EXISTS (
+      SELECT 1
+      FROM clothing_item_tags cit
+      JOIN tags t ON t.id = cit.tag_id AND t.user_id = cit.user_id
+      WHERE cit.clothing_item_id = c.id
+        AND cit.user_id = c.user_id
+        AND t.name = $${filterParams.length}
+    )`);
+  }
+
+  if (search !== undefined) {
+    const escaped = escapeLikePattern(search.trim());
+    filterParams.push(`%${escaped}%`);
+    const searchIdx = filterParams.length;
+    conditions.push(`(
+      c.name ILIKE $${searchIdx} ESCAPE '\\'
+      OR COALESCE(c.brand, '') ILIKE $${searchIdx} ESCAPE '\\'
+      OR c.color ILIKE $${searchIdx} ESCAPE '\\'
+      OR COALESCE(c.notes, '') ILIKE $${searchIdx} ESCAPE '\\'
+      OR EXISTS (
+        SELECT 1
+        FROM clothing_item_tags cit
+        JOIN tags t ON t.id = cit.tag_id AND t.user_id = cit.user_id
+        WHERE cit.clothing_item_id = c.id
+          AND cit.user_id = c.user_id
+          AND t.name ILIKE $${searchIdx} ESCAPE '\\'
+      )
+    )`);
+  }
+
+  const whereSql = conditions.join(' AND ');
+  const orderBySql = SORT_EXPRESSIONS[sort] || SORT_EXPRESSIONS.newest;
+  const listParams = [...filterParams, limit, offset];
+  const limitIdx = filterParams.length + 1;
+  const offsetIdx = filterParams.length + 2;
+
   const [itemsResult, countResult] = await Promise.all([
     client.query(
-      `SELECT *
-       FROM clothing_items
-       WHERE user_id = $1
-       ORDER BY created_at DESC, id DESC
-       LIMIT $2 OFFSET $3`,
-      [userId, limit, offset]
+      `SELECT c.*
+       FROM clothing_items c
+       WHERE ${whereSql}
+       ORDER BY ${orderBySql}
+       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+      listParams
     ),
     client.query(
       `SELECT COUNT(*)::int AS total
-       FROM clothing_items
-       WHERE user_id = $1`,
-      [userId]
+       FROM clothing_items c
+       WHERE ${whereSql}`,
+      filterParams
     ),
   ]);
 

@@ -38,6 +38,15 @@ export const listClothingHandler = asyncHandler(async (req, res) => {
       userId: req.user.id,
       page: req.query.page,
       limit: req.query.limit,
+      search: req.query.search,
+      category: req.query.category,
+      color: req.query.color,
+      fit: req.query.fit,
+      season: req.query.season,
+      gender: req.query.gender,
+      favourite: req.query.favourite,
+      tag: req.query.tag,
+      sort: req.query.sort,
     },
     getServiceDeps(req)
   );

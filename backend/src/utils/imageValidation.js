@@ -1,6 +1,21 @@
+const MAX_IMAGE_DIMENSION = 10000;
+const MAX_IMAGE_PIXELS = 40_000_000;
+
+function isWithinDimensionLimits(width, height) {
+  return (
+    Number.isInteger(width) &&
+    Number.isInteger(height) &&
+    width > 0 &&
+    height > 0 &&
+    width <= MAX_IMAGE_DIMENSION &&
+    height <= MAX_IMAGE_DIMENSION &&
+    width * height <= MAX_IMAGE_PIXELS
+  );
+}
+
 /**
  * Performs structural integrity validation on image buffers beyond initial magic bytes
- * so truncated or corrupted PNG, JPEG, and WebP files are rejected before upload.
+ * so truncated, corrupted, or decompression-bomb PNG, JPEG, and WebP files are rejected before upload.
  */
 export function isValidImageStructure(buffer, mime) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 12) {
@@ -42,7 +57,7 @@ function isValidPng(buf) {
       if (length !== 13) return false;
       const width = buf.readUInt32BE(offset + 8);
       const height = buf.readUInt32BE(offset + 12);
-      if (width === 0 || height === 0) return false;
+      if (!isWithinDimensionLimits(width, height)) return false;
       sawIhdr = true;
     } else if (type === 'IEND') {
       sawIend = true;

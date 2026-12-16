@@ -6,6 +6,9 @@ const server = app.listen(env.port, () => {
   console.log(`StyleVault API listening on port ${env.port} (${env.nodeEnv})`);
 });
 
+server.requestTimeout = 30_000;
+server.headersTimeout = 15_000;
+
 let isShuttingDown = false;
 
 function shutdown(signal) {

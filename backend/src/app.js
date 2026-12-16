@@ -23,6 +23,9 @@ export function createApp(config = env, options = {}) {
   if (options.authRateLimiter) {
     app.locals.authRateLimiter = options.authRateLimiter;
   }
+  if (options.uploadRateLimiter) {
+    app.locals.uploadRateLimiter = options.uploadRateLimiter;
+  }
   if (options.mediaService) {
     app.locals.mediaService = options.mediaService;
   }

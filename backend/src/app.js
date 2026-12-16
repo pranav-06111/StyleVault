@@ -14,6 +14,7 @@ import { AppError } from './utils/AppError.js';
  */
 export function createApp(config = env) {
   const app = express();
+  app.locals.config = config;
 
   app.use(helmet());
 

@@ -1,0 +1,142 @@
+import pg from 'pg';
+import { env } from './env.js';
+import { AppError } from '../utils/AppError.js';
+
+const { Pool } = pg;
+
+/**
+ * Determines TLS settings from a PostgreSQL connection string.
+ * Enforces strict certificate verification for remote hosts (such as Neon)
+ * while allowing non-TLS connections only for explicit local loopback hosts.
+ */
+export function resolveSslConfig(connectionString) {
+  const parsed = new URL(connectionString);
+  const host = parsed.hostname.toLowerCase();
+  const sslMode = parsed.searchParams.get('sslmode')?.toLowerCase();
+
+  if (sslMode === 'disable' && (host === 'localhost' || host === '127.0.0.1')) {
+    return false;
+  }
+
+  if (host === 'localhost' || host === '127.0.0.1') {
+    return sslMode === 'require' || sslMode === 'verify-full'
+      ? { rejectUnauthorized: true }
+      : false;
+  }
+
+  return { rejectUnauthorized: true };
+}
+
+/**
+ * Maps known PostgreSQL SQLSTATE codes to safe operational AppErrors
+ * without exposing SQL statements, table internals, or connection strings.
+ */
+export function mapDatabaseError(err) {
+  if (err instanceof AppError) {
+    return err;
+  }
+
+  switch (err?.code) {
+    case '23505':
+      return new AppError(409, 'CONFLICT', 'A record with this value already exists.');
+    case '23503':
+      return new AppError(400, 'INVALID_REFERENCE', 'Referenced record does not exist.');
+    case '23514':
+    case '23502':
+      return new AppError(400, 'VALIDATION_ERROR', 'Database constraint validation failed.');
+    case '22P02':
+      return new AppError(400, 'INVALID_INPUT', 'Malformed identifier or input format.');
+    default:
+      return new AppError(500, 'DATABASE_ERROR', 'A database operation failed.');
+  }
+}
+
+/**
+ * Creates a configured pg.Pool instance for a given connection string.
+ */
+export function createPool(connectionString, overrides = {}) {
+  if (!connectionString) {
+    throw new AppError(500, 'DATABASE_NOT_CONFIGURED', 'Database connection string is not configured.');
+  }
+
+  const pool = new Pool({
+    connectionString,
+    max: overrides.max ?? env.dbPoolMax,
+    idleTimeoutMillis: overrides.idleTimeoutMillis ?? env.dbIdleTimeoutMs,
+    connectionTimeoutMillis: overrides.connectionTimeoutMillis ?? env.dbConnectionTimeoutMs,
+    ssl: overrides.ssl ?? resolveSslConfig(connectionString),
+  });
+
+  pool.on('error', (err) => {
+    if (!env.isTest) {
+      console.error('Unexpected PostgreSQL pool error:', err.message);
+    }
+  });
+
+  return pool;
+}
+
+let sharedPool = null;
+
+/**
+ * Returns the lazily initialized application connection pool (using DATABASE_URL).
+ */
+export function getPool() {
+  if (!sharedPool) {
+    sharedPool = createPool(env.databaseUrl);
+  }
+  return sharedPool;
+}
+
+/**
+ * Executes a parameterized SQL query against the shared pool.
+ */
+export async function query(text, params = []) {
+  try {
+    return await getPool().query(text, params);
+  } catch (err) {
+    throw mapDatabaseError(err);
+  }
+}
+
+/**
+ * Executes a callback inside an explicit PostgreSQL transaction.
+ * Automatically rolls back on error and always releases the client.
+ */
+export async function withTransaction(callback, targetPool = getPool()) {
+  const client = await targetPool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await callback(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // Preserve original error if rollback itself fails
+    }
+    throw mapDatabaseError(err);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Executes a lightweight connectivity check against the shared pool.
+ */
+export async function checkDatabaseHealth() {
+  const pool = getPool();
+  await pool.query('SELECT 1');
+}
+
+/**
+ * Gracefully closes the shared PostgreSQL connection pool.
+ */
+export async function closePool() {
+  if (sharedPool) {
+    const poolToClose = sharedPool;
+    sharedPool = null;
+    await poolToClose.end();
+  }
+}

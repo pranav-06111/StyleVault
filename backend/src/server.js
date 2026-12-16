@@ -1,4 +1,5 @@
 import app from './app.js';
+import { closePool } from './config/db.js';
 import { env } from './config/env.js';
 
 const server = app.listen(env.port, () => {
@@ -13,16 +14,22 @@ function shutdown(signal) {
 
   console.log(`\n${signal} received. Closing StyleVault API server...`);
 
-  server.close((err) => {
+  server.close(async (err) => {
     if (err) {
-      console.error('Error during server shutdown:', err);
+      console.error('Error during HTTP server shutdown:', err);
       process.exit(1);
     }
-    console.log('HTTP server closed cleanly.');
-    process.exit(0);
+
+    try {
+      await closePool();
+      console.log('HTTP server and PostgreSQL pool closed cleanly.');
+      process.exit(0);
+    } catch (poolErr) {
+      console.error('Error closing PostgreSQL pool:', poolErr.message);
+      process.exit(1);
+    }
   });
 
-  // Force exit if connections hang beyond 10 seconds
   setTimeout(() => {
     console.error('Forced shutdown after timeout.');
     process.exit(1);

@@ -2,47 +2,107 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseEnv } from '../src/config/env.js';
 
+const VALID_DB = 'postgresql://user:pass@localhost:5432/stylevault_dev';
+
 describe('Environment Configuration (parseEnv)', () => {
-  it('parses valid development defaults', () => {
-    const config = parseEnv({ NODE_ENV: 'development' });
+  it('parses valid development defaults with database URLs', () => {
+    const config = parseEnv({
+      NODE_ENV: 'development',
+      DATABASE_URL: VALID_DB,
+      DIRECT_DATABASE_URL: VALID_DB,
+    });
     assert.equal(config.nodeEnv, 'development');
     assert.equal(config.port, 5000);
     assert.deepEqual(config.allowedOrigins, ['http://localhost:5173']);
     assert.equal(config.jsonBodyLimit, '100kb');
+    assert.equal(config.databaseUrl, VALID_DB);
+    assert.equal(config.directDatabaseUrl, VALID_DB);
+    assert.equal(config.testDatabaseUrl, null);
+    assert.equal(config.dbPoolMax, 10);
     assert.equal(config.isDevelopment, true);
     assert.equal(config.isProduction, false);
   });
 
-  it('parses comma-separated ALLOWED_ORIGINS', () => {
+  it('allows omitted database URLs in test mode', () => {
+    const config = parseEnv({ NODE_ENV: 'test', TEST_DATABASE_URL: '' });
+    assert.equal(config.isTest, true);
+    assert.equal(config.databaseUrl, null);
+    assert.equal(config.testDatabaseUrl, null);
+  });
+
+  it('parses comma-separated ALLOWED_ORIGINS and pool settings in production', () => {
     const config = parseEnv({
       NODE_ENV: 'production',
       PORT: '8080',
       ALLOWED_ORIGINS: 'https://stylevault.app, https://www.stylevault.app',
+      DATABASE_URL: VALID_DB,
+      DIRECT_DATABASE_URL: VALID_DB,
+      DB_POOL_MAX: '20',
+      DB_IDLE_TIMEOUT_MS: '15000',
+      DB_CONNECTION_TIMEOUT_MS: '3000',
     });
     assert.equal(config.port, 8080);
     assert.deepEqual(config.allowedOrigins, [
       'https://stylevault.app',
       'https://www.stylevault.app',
     ]);
+    assert.equal(config.dbPoolMax, 20);
+    assert.equal(config.dbIdleTimeoutMs, 15000);
+    assert.equal(config.dbConnectionTimeoutMs, 3000);
     assert.equal(config.isProduction, true);
+  });
+
+  it('throws if DATABASE_URL or DIRECT_DATABASE_URL is missing in development or production', () => {
+    assert.throws(
+      () => parseEnv({ NODE_ENV: 'development' }),
+      /DATABASE_URL is required/
+    );
+    assert.throws(
+      () => parseEnv({ NODE_ENV: 'development', DATABASE_URL: VALID_DB }),
+      /DIRECT_DATABASE_URL is required/
+    );
+  });
+
+  it('throws if DATABASE_URL has an invalid protocol', () => {
+    assert.throws(
+      () =>
+        parseEnv({
+          NODE_ENV: 'development',
+          DATABASE_URL: 'mysql://localhost:3306/db',
+          DIRECT_DATABASE_URL: VALID_DB,
+        }),
+      /Must be a valid PostgreSQL connection string/
+    );
   });
 
   it('throws if ALLOWED_ORIGINS is missing in production', () => {
     assert.throws(
-      () => parseEnv({ NODE_ENV: 'production', PORT: '5000' }),
+      () =>
+        parseEnv({
+          NODE_ENV: 'production',
+          PORT: '5000',
+          DATABASE_URL: VALID_DB,
+          DIRECT_DATABASE_URL: VALID_DB,
+        }),
       /ALLOWED_ORIGINS is required in production/
     );
   });
 
   it('throws if ALLOWED_ORIGINS contains an invalid URL', () => {
     assert.throws(
-      () => parseEnv({ NODE_ENV: 'development', ALLOWED_ORIGINS: 'not-a-url' }),
+      () =>
+        parseEnv({
+          NODE_ENV: 'development',
+          ALLOWED_ORIGINS: 'not-a-url',
+          DATABASE_URL: VALID_DB,
+          DIRECT_DATABASE_URL: VALID_DB,
+        }),
       /ALLOWED_ORIGINS contains invalid URL/
     );
   });
 
   it('throws on invalid PORT or NODE_ENV', () => {
-    assert.throws(() => parseEnv({ PORT: '99999' }), /Invalid environment configuration/);
+    assert.throws(() => parseEnv({ NODE_ENV: 'test', PORT: '99999' }), /Invalid environment configuration/);
     assert.throws(() => parseEnv({ NODE_ENV: 'staging' }), /Invalid environment configuration/);
   });
 });

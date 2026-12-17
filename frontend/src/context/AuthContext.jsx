@@ -1,5 +1,6 @@
-import { createContext, useContext } from 'react';
+import { createContext, useCallback, useContext, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { logoutUser } from '../features/auth/authService.js';
 import { apiClient } from '../services/apiClient.js';
 
 const AuthContext = createContext(null);
@@ -26,14 +27,34 @@ export function AuthProvider({ children }) {
     retry: false,
   });
 
-  function setAuthenticatedUser(nextUser) {
-    queryClient.setQueryData(AUTH_QUERY_KEY, nextUser);
-  }
+  const setAuthenticatedUser = useCallback(
+    (nextUser) => {
+      queryClient.setQueryData(AUTH_QUERY_KEY, nextUser);
+    },
+    [queryClient]
+  );
 
-  function clearAuthenticatedUser() {
+  const clearAuthenticatedUser = useCallback(() => {
     queryClient.setQueryData(AUTH_QUERY_KEY, null);
-    queryClient.clear();
-  }
+    queryClient.removeQueries({
+      predicate: (query) => query.queryKey[0] !== 'auth',
+    });
+  }, [queryClient]);
+
+  const logout = useCallback(async () => {
+    try {
+      await logoutUser();
+    } finally {
+      clearAuthenticatedUser();
+    }
+  }, [clearAuthenticatedUser]);
+
+  useEffect(() => {
+    apiClient.setOnAuthFailure?.(clearAuthenticatedUser);
+    return () => {
+      apiClient.setOnAuthFailure?.(null);
+    };
+  }, [clearAuthenticatedUser]);
 
   return (
     <AuthContext.Provider
@@ -45,6 +66,7 @@ export function AuthProvider({ children }) {
         refetchAuth: refetch,
         setAuthenticatedUser,
         clearAuthenticatedUser,
+        logout,
       }}
     >
       {children}

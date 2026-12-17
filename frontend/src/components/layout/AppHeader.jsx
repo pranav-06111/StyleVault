@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { cn } from '../../utils/cn.js';
 import { IconButton } from '../ui/IconButton.jsx';
@@ -27,10 +27,16 @@ function navLinkClass({ isActive }) {
 }
 
 export function AppHeader() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, logout } = useAuth();
+  const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const leftLinks = isAuthenticated ? AUTH_NAV_LINKS : PUBLIC_NAV_LINKS;
+
+  async function handleLogout() {
+    await logout();
+    navigate('/login', { replace: true });
+  }
 
   return (
     <header className="bg-primary-bg w-full border-b border-border-subtle">
@@ -75,6 +81,13 @@ export function AppHeader() {
               <NavLink to="/settings" className={navLinkClass}>
                 SETTINGS
               </NavLink>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="font-label text-label-sm uppercase tracking-widest text-secondary-text hover:text-primary-text transition-colors duration-state-change whitespace-nowrap"
+              >
+                SIGN OUT
+              </button>
             </>
           ) : (
             <>

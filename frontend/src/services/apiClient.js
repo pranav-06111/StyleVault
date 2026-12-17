@@ -64,6 +64,11 @@ export function createApiClient(baseURL = API_BASE_URL) {
   });
 
   let refreshPromise = null;
+  let authFailureHandler = null;
+
+  client.setOnAuthFailure = (handler) => {
+    authFailureHandler = typeof handler === 'function' ? handler : null;
+  };
 
   client.interceptors.request.use((config) => {
     const method = (config.method || 'get').toLowerCase();
@@ -87,6 +92,7 @@ export function createApiClient(baseURL = API_BASE_URL) {
         url.includes('/auth/login') ||
         url.includes('/auth/register') ||
         url.includes('/auth/refresh') ||
+        url.includes('/auth/logout') ||
         url.includes('/auth/me');
 
       if (status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
@@ -100,6 +106,7 @@ export function createApiClient(baseURL = API_BASE_URL) {
           await refreshPromise;
           return client(originalRequest);
         } catch (refreshError) {
+          authFailureHandler?.();
           return Promise.reject(normalizeApiError(refreshError));
         }
       }

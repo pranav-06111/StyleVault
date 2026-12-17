@@ -57,7 +57,10 @@ All visual tokens in `tailwind.config.js` and `src/styles/tokens.css` are derive
 - **Geometry:** Strictly `0px` border radius, zero drop shadows, flat tonal alternation, and `1px` hairline dividers.
 - **Visual Verification:** Each future screen phase renders against its corresponding Stitch `code.html` / `screen.jpeg` reference at desktop and mobile viewports before acceptance.
 
-## Asset Licensing & Known Limitations
+## Asset Licensing, Stitch MCP Recovery & Known Limitations
 
-- Original Google Stitch exports remain ignored locally under `design/stitch-export/` and are not redistributed.
-- Screens for Landing, Auth, Dashboard, Wardrobe, Add Clothing, Outfit Studio, Lookbook, and Profile Settings are routed placeholders in Phase 9.1 and will be implemented in Phases 9.2–9.8.
+- **Original Stitch Reference:** Project `17777774332204512032` (`StyleVault Editorial Landing Page`), Screen `node_4112249685890696860` (`STYLEVAULT — Desktop Landing`, `1280×2283`). Raw Stitch exports remain ignored locally under `design/stitch-export/`.
+- **Google Stitch MCP Asset Recovery Workflow:** Because the raw HTML `lh3.googleusercontent.com/aida/...` URLs are session-gated outside an authenticated Google session, the 9 original Stitch-generated photographs (`hero_model.png`, `showcase_wardrobe.jpg`, `showcase_studio.jpg`, `showcase_lookbook.jpg`, `campaign_model.jpg`, `garment_trench.jpg`, `garment_trouser.jpg`, `garment_knit.jpg`, `garment_bag.jpg`) were recovered from the Stitch MCP `download_file` HTML export, verified via PNG/JPEG magic bytes and pixel dimensions, and stored permanently in `frontend/src/assets/editorial/` for portable fresh-clone builds and deployments.
+- **Visual Fidelity & Responsive Adjustments:** `LandingPage` (`src/pages/LandingPage.jsx`) and `src/features/landing/` reproduce the 7-band Stitch structure, `contrast-115` filter, `LandingFooter`, and `bookmark` → `#saved-count` interaction. Responsive adjustments include a mobile navigation drawer (`< md`) and `display-xl-mobile` scaling. The React page was visually reviewed and approved in the browser by the project owner; automated pixel-diff screenshots via Chrome DevTools MCP were unavailable in this environment (`DevToolsActivePort` not active).
+- **Editorial Sample Data vs. V1 Scope:** The four garments and `WORN ×` labels in `The Daily Rotation` are static editorial showcase copy from the Stitch reference; live wear-count analytics remain deferred to V2.
+- Screens for Auth, Dashboard, Wardrobe, Add Clothing, Outfit Studio, Lookbook, and Profile Settings are routed placeholders and will be implemented in Phases 9.3–9.8.

@@ -58,6 +58,9 @@ export default {
         'state-change': 'ease-out',
         'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
       },
+      contrast: {
+        115: '1.15',
+      },
     },
   },
   plugins: [],

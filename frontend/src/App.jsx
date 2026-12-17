@@ -1,8 +1,10 @@
 import { Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell.jsx';
 import { LandingPage } from './pages/LandingPage.jsx';
+import { LoginPage } from './pages/LoginPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { PlaceholderPage } from './pages/PlaceholderPage.jsx';
+import { RegisterPage } from './pages/RegisterPage.jsx';
 import { ShowcasePage } from './pages/ShowcasePage.jsx';
 import { ProtectedRoute } from './routes/ProtectedRoute.jsx';
 
@@ -12,28 +14,11 @@ export default function App() {
       {/* Stitch-faithful Editorial Landing Page */}
       <Route path="/" element={<LandingPage />} />
 
+      {/* Stitch-faithful Split-Screen Authentication Pages */}
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+
       <Route element={<AppShell />}>
-        {/* Public Routes */}
-        <Route
-          path="/login"
-          element={
-            <PlaceholderPage
-              eyebrow="AUTHENTICATION"
-              title="WELCOME BACK."
-              description="Login screen will be implemented in Phase 9.3."
-            />
-          }
-        />
-        <Route
-          path="/register"
-          element={
-            <PlaceholderPage
-              eyebrow="NEW VAULT"
-              title="MAKE STYLE YOUR OWN."
-              description="Registration screen will be implemented in Phase 9.3."
-            />
-          }
-        />
 
         {/* Development-only Design System Showcase */}
         {import.meta.env.DEV ? <Route path="/__showcase" element={<ShowcasePage />} /> : null}

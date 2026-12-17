@@ -33,7 +33,7 @@ describe('Editorial Landing Page (Stitch Fidelity)', () => {
     renderLanding();
 
     expect(screen.getByText('YOUR WARDROBE. YOUR RULES.')).toBeInTheDocument();
-    expect(screen.getAllByText('PERSONAL STYLE / 001').length).toBeGreaterThan(0);
+    expect(screen.getByText('PERSONAL STYLE / 001')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'STYLE WITH INTENT.' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'CREATE YOUR VAULT' })).toHaveAttribute('href', '/register');
     expect(screen.getByRole('link', { name: 'EXPLORE THE STUDIO' })).toHaveAttribute('href', '/studio');
@@ -77,5 +77,32 @@ describe('Editorial Landing Page (Stitch Fidelity)', () => {
     fireEvent.click(pin1);
     expect(pin1).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByTestId('saved-count')).toHaveTextContent('1');
+  });
+
+  it('renders all 9 recovered photographic assets locally without external Google URLs or SVG substitutes', () => {
+    const { container } = renderLanding();
+    const images = [...container.querySelectorAll('img')];
+    expect(images).toHaveLength(9);
+
+    for (const img of images) {
+      const src = img.getAttribute('src') || '';
+      expect(src.length).toBeGreaterThan(0);
+      expect(src.includes('lh3.googleusercontent.com')).toBe(false);
+      expect(src.includes('stitch-export')).toBe(false);
+      expect(src.endsWith('.svg')).toBe(false);
+    }
+  });
+
+  it('toggles mobile navigation drawer accessibly', () => {
+    renderLanding();
+    const menuBtn = screen.getByRole('button', { name: 'Open navigation menu' });
+    expect(menuBtn).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(menuBtn);
+    expect(screen.getByRole('button', { name: 'Close navigation menu' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.getByRole('navigation', { name: 'Mobile navigation' })).toBeInTheDocument();
   });
 });

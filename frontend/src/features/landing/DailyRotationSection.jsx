@@ -1,8 +1,8 @@
+import garmentBagImg from '../../assets/editorial/garment_bag.jpg';
+import garmentKnitImg from '../../assets/editorial/garment_knit.jpg';
+import garmentTrenchImg from '../../assets/editorial/garment_trench.jpg';
+import garmentTrousersImg from '../../assets/editorial/garment_trouser.jpg';
 import { Link } from 'react-router-dom';
-import garmentBagImg from '../../assets/editorial/garment-bag.svg';
-import garmentKnitImg from '../../assets/editorial/garment-knit.svg';
-import garmentTrenchImg from '../../assets/editorial/garment-trench.svg';
-import garmentTrousersImg from '../../assets/editorial/garment-trousers.svg';
 import { Icon } from '../../components/ui/Icon.jsx';
 
 const ROTATION_GARMENTS = [

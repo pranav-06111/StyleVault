@@ -1,8 +1,7 @@
+import featureLookbookImg from '../../assets/editorial/showcase_lookbook.jpg';
+import featureStudioImg from '../../assets/editorial/showcase_studio.jpg';
+import featureWardrobeImg from '../../assets/editorial/showcase_wardrobe.jpg';
 import { Link } from 'react-router-dom';
-import featureLookbookImg from '../../assets/editorial/feature-lookbook.svg';
-import featureStudioImg from '../../assets/editorial/feature-studio.svg';
-import featureWardrobeImg from '../../assets/editorial/feature-wardrobe.svg';
-import { Icon } from '../../components/ui/Icon.jsx';
 
 const FEATURE_BLOCKS = [
   {
@@ -17,14 +16,14 @@ const FEATURE_BLOCKS = [
     title: 'OUTFIT STUDIO',
     cta: 'CREATE',
     image: featureStudioImg,
-    alt: 'Monochrome editorial photograph of layered composition frames',
+    alt: 'Monochrome editorial photograph of model in heavyweight ribbed knitwear',
   },
   {
     to: '/lookbook',
     title: 'PERSONAL LOOKBOOK',
     cta: 'VIEW',
     image: featureLookbookImg,
-    alt: 'Monochrome editorial shot of wide-leg tailored trousers',
+    alt: 'Monochrome editorial shot of wide-leg tailored trousers in motion',
   },
 ];
 
@@ -48,7 +47,10 @@ export function FeatureShowcaseStrip() {
             <div className="flex flex-col items-start gap-gutter-sm">
               <h2 className="font-title text-title-md uppercase text-white">{block.title}</h2>
               <span className="inline-flex items-center gap-gutter-xs font-label text-label-sm uppercase text-white border-b border-white pb-gutter-xs group-hover:opacity-70 transition-opacity duration-state-change">
-                {block.cta} <Icon name="arrow_forward" className="text-body-md" />
+                {block.cta}{' '}
+                <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                  arrow_forward
+                </span>
               </span>
             </div>
           </Link>

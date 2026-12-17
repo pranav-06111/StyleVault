@@ -1,5 +1,5 @@
+import campaignModelImg from '../../assets/editorial/campaign_model.jpg';
 import { useNavigate } from 'react-router-dom';
-import campaignModelImg from '../../assets/editorial/campaign-model.svg';
 
 export function EditorialCampaignSection() {
   const navigate = useNavigate();

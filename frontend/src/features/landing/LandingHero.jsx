@@ -1,5 +1,5 @@
+import heroModelImg from '../../assets/editorial/hero_model.png';
 import { Link } from 'react-router-dom';
-import heroModelImg from '../../assets/editorial/hero-model.svg';
 
 export function LandingHero() {
   return (
@@ -15,7 +15,7 @@ export function LandingHero() {
           </h1>
         </div>
 
-        {/* Layered Oversized Wordmark + Full-Body Studio Silhouette */}
+        {/* Layered Oversized Wordmark + Full-Body Fashion Model */}
         <div className="relative w-full flex items-center justify-center my-gutter-sm">
           <div
             aria-hidden="true"

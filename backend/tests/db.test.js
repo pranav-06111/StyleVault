@@ -37,6 +37,24 @@ describe('Database Utilities & Transaction Handling', () => {
     assert.equal(mapDatabaseError({ code: '23514' }).statusCode, 400);
     assert.equal(mapDatabaseError({ code: '22P02' }).statusCode, 400);
     assert.equal(mapDatabaseError(new Error('raw connection string')).statusCode, 500);
+
+    const timeoutErr = mapDatabaseError(new Error('Connection terminated due to connection timeout'));
+    assert.ok(timeoutErr instanceof AppError);
+    assert.equal(timeoutErr.statusCode, 503);
+    assert.equal(timeoutErr.code, 'DATABASE_UNAVAILABLE');
+  });
+
+  it('maps pool.connect() timeouts in withTransaction to 503 DATABASE_UNAVAILABLE', async () => {
+    const failingPool = {
+      async connect() {
+        throw new Error('Connection terminated due to connection timeout');
+      },
+    };
+
+    await assert.rejects(
+      () => withTransaction(async () => 'never', failingPool),
+      (err) => err instanceof AppError && err.statusCode === 503 && err.code === 'DATABASE_UNAVAILABLE'
+    );
   });
 
   it('commits on success and rolls back on error in withTransaction', async () => {

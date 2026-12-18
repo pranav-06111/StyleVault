@@ -46,8 +46,12 @@ export function LoginPage() {
         setBannerError('Too many sign-in attempts. Please wait before trying again.');
       } else if (err?.statusCode === 401 || err?.statusCode === 400) {
         setBannerError(err.message || 'Invalid email or password.');
+      } else if (err?.statusCode === 503 || err?.code === 'DATABASE_UNAVAILABLE') {
+        setBannerError('The service is temporarily unavailable. Please wait a moment and try again.');
       } else if (err?.statusCode === 0) {
         setBannerError('Unable to reach StyleVault. Check your connection and try again.');
+      } else if (err?.statusCode >= 500) {
+        setBannerError('Unable to sign in right now. Please try again.');
       } else {
         setBannerError(err?.message || 'Unable to sign in right now. Please try again.');
       }

@@ -27,6 +27,20 @@ export function resolveSslConfig(connectionString) {
   return { rejectUnauthorized: true };
 }
 
+const TRANSIENT_DB_CODES = new Set(['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', '57P01', '57P03', '08001', '08006']);
+
+function isTransientConnectionError(err) {
+  if (TRANSIENT_DB_CODES.has(err?.code)) {
+    return true;
+  }
+  const msg = typeof err?.message === 'string' ? err.message.toLowerCase() : '';
+  return (
+    msg.includes('connection timeout') ||
+    msg.includes('connection terminated') ||
+    msg.includes('timeout exceeded when trying to connect')
+  );
+}
+
 /**
  * Maps known PostgreSQL SQLSTATE codes to safe operational AppErrors
  * without exposing SQL statements, table internals, or connection strings.
@@ -34,6 +48,14 @@ export function resolveSslConfig(connectionString) {
 export function mapDatabaseError(err) {
   if (err instanceof AppError) {
     return err;
+  }
+
+  if (isTransientConnectionError(err)) {
+    return new AppError(
+      503,
+      'DATABASE_UNAVAILABLE',
+      'Database service is temporarily unavailable. Please try again.'
+    );
   }
 
   switch (err?.code) {
@@ -119,7 +141,13 @@ export async function query(text, params = []) {
  * Automatically rolls back on error and always releases the client.
  */
 export async function withTransaction(callback, targetPool = getPool()) {
-  const client = await targetPool.connect();
+  let client;
+  try {
+    client = await targetPool.connect();
+  } catch (err) {
+    throw mapDatabaseError(err);
+  }
+
   try {
     await client.query('BEGIN');
     const result = await callback(client);

@@ -8,6 +8,8 @@ import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { PlaceholderPage } from './pages/PlaceholderPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 import { ShowcasePage } from './pages/ShowcasePage.jsx';
+import { WardrobePage } from './pages/WardrobePage.jsx';
+import { WardrobePreviewPage } from './pages/WardrobePreviewPage.jsx';
 import { ProtectedRoute } from './routes/ProtectedRoute.jsx';
 
 export default function App() {
@@ -27,27 +29,31 @@ export default function App() {
         {import.meta.env.DEV ? (
           <Route path="/__dashboard-preview" element={<DashboardPreviewPage />} />
         ) : null}
+        {import.meta.env.DEV ? (
+          <Route path="/__wardrobe-preview" element={<WardrobePreviewPage />} />
+        ) : null}
 
         {/* Protected Routes */}
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route
-            path="/wardrobe"
-            element={
-              <PlaceholderPage
-                eyebrow="ARCHIVE"
-                title="MY WARDROBE"
-                description="Wardrobe gallery will be implemented in Phase 9.5."
-              />
-            }
-          />
+          <Route path="/wardrobe" element={<WardrobePage />} />
           <Route
             path="/wardrobe/new"
             element={
               <PlaceholderPage
                 eyebrow="CATALOG"
                 title="ADD CLOTHING"
-                description="Garment upload screen will be implemented in Phase 9.5."
+                description="Garment upload screen will be implemented in Phase 9.6."
+              />
+            }
+          />
+          <Route
+            path="/wardrobe/:id/edit"
+            element={
+              <PlaceholderPage
+                eyebrow="CATALOG"
+                title="EDIT CLOTHING"
+                description="Garment edit screen will be implemented in Phase 9.6."
               />
             }
           />

@@ -1,5 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell.jsx';
+import { DashboardPage } from './pages/DashboardPage.jsx';
+import { DashboardPreviewPage } from './pages/DashboardPreviewPage.jsx';
 import { LandingPage } from './pages/LandingPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
@@ -20,21 +22,15 @@ export default function App() {
 
       <Route element={<AppShell />}>
 
-        {/* Development-only Design System Showcase */}
+        {/* Development-only Design System Showcase & Dashboard Preview */}
         {import.meta.env.DEV ? <Route path="/__showcase" element={<ShowcasePage />} /> : null}
+        {import.meta.env.DEV ? (
+          <Route path="/__dashboard-preview" element={<DashboardPreviewPage />} />
+        ) : null}
 
         {/* Protected Routes */}
         <Route element={<ProtectedRoute />}>
-          <Route
-            path="/dashboard"
-            element={
-              <PlaceholderPage
-                eyebrow="OVERVIEW"
-                title="PERSONAL DASHBOARD"
-                description="Personal dashboard will be implemented in Phase 9.4."
-              />
-            }
-          />
+          <Route path="/dashboard" element={<DashboardPage />} />
           <Route
             path="/wardrobe"
             element={

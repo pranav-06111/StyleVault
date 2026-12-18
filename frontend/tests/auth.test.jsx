@@ -248,4 +248,34 @@ describe('Authentication UI, Validation & Session Management', () => {
       })
     ).toMatch(/72 bytes/i);
   });
+
+  it('displays clear service-unavailable message instead of generic error on 503/500 registration failures', async () => {
+    vi.spyOn(apiClient, 'get').mockRejectedValue(
+      new ApiError({ statusCode: 401, code: 'UNAUTHORIZED', message: 'Unauthorized' })
+    );
+    vi.spyOn(apiClient, 'post').mockRejectedValue(
+      new ApiError({
+        statusCode: 503,
+        code: 'DATABASE_UNAVAILABLE',
+        message: 'Database service is temporarily unavailable. Please try again.',
+      })
+    );
+
+    renderAuthApp('/register');
+
+    fireEvent.change(screen.getByLabelText('FULL NAME'), { target: { value: 'Avery Mercer' } });
+    fireEvent.change(screen.getByLabelText('EMAIL ADDRESS'), {
+      target: { value: 'avery@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText('PASSWORD'), { target: { value: 'StyleVault123' } });
+    fireEvent.change(screen.getByLabelText('CONFIRM PASSWORD'), {
+      target: { value: 'StyleVault123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'CREATE YOUR VAULT' }));
+
+    expect(
+      await screen.findByText('The service is temporarily unavailable. Please wait a moment and try again.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('An unexpected error occurred.')).not.toBeInTheDocument();
+  });
 });

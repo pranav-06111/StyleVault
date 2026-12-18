@@ -57,8 +57,12 @@ export function RegisterPage() {
         setBannerError('Too many registration attempts. Please wait before trying again.');
       } else if (err?.statusCode === 400) {
         setBannerError(err.message || 'Please check your registration details.');
+      } else if (err?.statusCode === 503 || err?.code === 'DATABASE_UNAVAILABLE') {
+        setBannerError('The service is temporarily unavailable. Please wait a moment and try again.');
       } else if (err?.statusCode === 0) {
         setBannerError('Unable to reach StyleVault. Check your connection and try again.');
+      } else if (err?.statusCode >= 500) {
+        setBannerError('Unable to create your vault right now. Please try again.');
       } else {
         setBannerError(err?.message || 'Unable to create your vault right now. Please try again.');
       }

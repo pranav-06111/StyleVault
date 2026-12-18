@@ -25,7 +25,7 @@ const envSchema = z
     ),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
     DB_IDLE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300000).default(30000),
-    DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(5000),
+    DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
     JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters.').optional(),
     JWT_ACCESS_EXPIRES_IN: z.string().trim().min(1).default('15m'),
     JWT_REFRESH_EXPIRES_DAYS: z.coerce.number().int().min(1).max(90).default(7),

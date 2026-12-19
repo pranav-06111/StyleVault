@@ -5,12 +5,15 @@ import { ClothingEditorPreviewPage } from './pages/ClothingEditorPreviewPage.jsx
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { DashboardPreviewPage } from './pages/DashboardPreviewPage.jsx';
 import { EditClothingPage } from './pages/EditClothingPage.jsx';
+import { EditOutfitPage } from './pages/EditOutfitPage.jsx';
 import { LandingPage } from './pages/LandingPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
+import { OutfitStudioPage } from './pages/OutfitStudioPage.jsx';
 import { PlaceholderPage } from './pages/PlaceholderPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 import { ShowcasePage } from './pages/ShowcasePage.jsx';
+import { StudioPreviewPage } from './pages/StudioPreviewPage.jsx';
 import { WardrobePage } from './pages/WardrobePage.jsx';
 import { WardrobePreviewPage } from './pages/WardrobePreviewPage.jsx';
 import { ProtectedRoute } from './routes/ProtectedRoute.jsx';
@@ -38,6 +41,9 @@ export default function App() {
         {import.meta.env.DEV ? (
           <Route path="/__clothing-editor-preview" element={<ClothingEditorPreviewPage />} />
         ) : null}
+        {import.meta.env.DEV ? (
+          <Route path="/__studio-preview" element={<StudioPreviewPage />} />
+        ) : null}
 
         {/* Protected Routes */}
         <Route element={<ProtectedRoute />}>
@@ -45,16 +51,8 @@ export default function App() {
           <Route path="/wardrobe" element={<WardrobePage />} />
           <Route path="/wardrobe/new" element={<AddClothingPage />} />
           <Route path="/wardrobe/:id/edit" element={<EditClothingPage />} />
-          <Route
-            path="/studio"
-            element={
-              <PlaceholderPage
-                eyebrow="COMPOSITION WORKSPACE · 01"
-                title="OUTFIT STUDIO"
-                description="Outfit Studio will be implemented in Phase 9.6."
-              />
-            }
-          />
+          <Route path="/studio" element={<OutfitStudioPage />} />
+          <Route path="/studio/:id/edit" element={<EditOutfitPage />} />
           <Route
             path="/lookbook"
             element={

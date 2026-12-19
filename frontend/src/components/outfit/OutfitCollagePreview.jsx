@@ -1,27 +1,16 @@
 import { useState } from 'react';
-import { Icon } from '../ui/Icon.jsx';
+import { getCollageItemStyle } from '../../features/studio/canvasGeometry.js';
 import { cn } from '../../utils/cn.js';
+import { Icon } from '../ui/Icon.jsx';
 
 function CollageItem({ item }) {
   const [imgError, setImgError] = useState(false);
-
-  const leftPct = Number.isFinite(Number(item.posX)) ? Math.max(0, Math.min(95, Number(item.posX))) : 0;
-  const topPct = Number.isFinite(Number(item.posY)) ? Math.max(0, Math.min(95, Number(item.posY))) : 0;
-  const widthPct = Number.isFinite(Number(item.widthPct))
-    ? Math.max(10, Math.min(100, Number(item.widthPct)))
-    : 35;
-  const zIndex = Number.isFinite(Number(item.zIndex)) ? Number(item.zIndex) : 1;
 
   return (
     <div
       data-testid="collage-item"
       data-clothing-id={item.clothingItemId}
-      style={{
-        left: `${leftPct}%`,
-        top: `${topPct}%`,
-        width: `${widthPct}%`,
-        zIndex,
-      }}
+      style={getCollageItemStyle(item)}
       className="absolute aspect-[3/4] bg-surface-card border border-border-subtle overflow-hidden"
     >
       {item.imageUrl && !imgError ? (

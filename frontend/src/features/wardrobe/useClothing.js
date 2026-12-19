@@ -2,10 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { getDashboardQueryKey } from '../dashboard/useDashboard.js';
 import {
+  createClothingItem,
   deleteClothingById,
   fetchClothingById,
   fetchClothingList,
   toggleClothingFavourite,
+  updateClothingItem,
 } from './clothingService.js';
 
 export function getClothingListQueryKey(userId, filters) {
@@ -106,6 +108,52 @@ export function useDeleteClothing() {
       if (!userId) return;
       queryClient.removeQueries({ queryKey: getClothingDetailQueryKey(userId, clothingId) });
       queryClient.invalidateQueries({ queryKey: ['clothing', userId] });
+      queryClient.invalidateQueries({ queryKey: getDashboardQueryKey(userId) });
+      queryClient.invalidateQueries({ queryKey: ['outfits', userId] });
+    },
+  });
+}
+
+export function useCreateClothing() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const userId = user?.id ?? null;
+
+  return useMutation({
+    mutationFn: ({ formData, onUploadProgress }) =>
+      createClothingItem(formData, { onUploadProgress }),
+    onSuccess: (createdItem) => {
+      if (!userId) return;
+      if (createdItem?.id) {
+        queryClient.setQueryData(
+          getClothingDetailQueryKey(userId, createdItem.id),
+          createdItem
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ['clothing', userId] });
+      queryClient.invalidateQueries({ queryKey: getDashboardQueryKey(userId) });
+    },
+  });
+}
+
+export function useUpdateClothing() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const userId = user?.id ?? null;
+
+  return useMutation({
+    mutationFn: ({ id, payload, onUploadProgress }) =>
+      updateClothingItem(id, payload, { onUploadProgress }),
+    onSuccess: (updatedItem, { id }) => {
+      if (!userId) return;
+      if (updatedItem) {
+        queryClient.setQueryData(
+          getClothingDetailQueryKey(userId, id),
+          updatedItem
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ['clothing', userId] });
+      queryClient.invalidateQueries({ queryKey: getClothingDetailQueryKey(userId, id) });
       queryClient.invalidateQueries({ queryKey: getDashboardQueryKey(userId) });
       queryClient.invalidateQueries({ queryKey: ['outfits', userId] });
     },

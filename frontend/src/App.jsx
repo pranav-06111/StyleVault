@@ -1,7 +1,10 @@
 import { Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell.jsx';
+import { AddClothingPage } from './pages/AddClothingPage.jsx';
+import { ClothingEditorPreviewPage } from './pages/ClothingEditorPreviewPage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { DashboardPreviewPage } from './pages/DashboardPreviewPage.jsx';
+import { EditClothingPage } from './pages/EditClothingPage.jsx';
 import { LandingPage } from './pages/LandingPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
@@ -32,31 +35,16 @@ export default function App() {
         {import.meta.env.DEV ? (
           <Route path="/__wardrobe-preview" element={<WardrobePreviewPage />} />
         ) : null}
+        {import.meta.env.DEV ? (
+          <Route path="/__clothing-editor-preview" element={<ClothingEditorPreviewPage />} />
+        ) : null}
 
         {/* Protected Routes */}
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/wardrobe" element={<WardrobePage />} />
-          <Route
-            path="/wardrobe/new"
-            element={
-              <PlaceholderPage
-                eyebrow="CATALOG"
-                title="ADD CLOTHING"
-                description="Garment upload screen will be implemented in Phase 9.6."
-              />
-            }
-          />
-          <Route
-            path="/wardrobe/:id/edit"
-            element={
-              <PlaceholderPage
-                eyebrow="CATALOG"
-                title="EDIT CLOTHING"
-                description="Garment edit screen will be implemented in Phase 9.6."
-              />
-            }
-          />
+          <Route path="/wardrobe/new" element={<AddClothingPage />} />
+          <Route path="/wardrobe/:id/edit" element={<EditClothingPage />} />
           <Route
             path="/studio"
             element={

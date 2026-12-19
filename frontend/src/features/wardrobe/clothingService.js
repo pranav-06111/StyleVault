@@ -49,3 +49,17 @@ export async function deleteClothingById(clothingId) {
   const response = await apiClient.delete(`/clothing/${clothingId}`);
   return response.data?.data ?? { message: 'Clothing item deleted.' };
 }
+
+export async function createClothingItem(formData, { onUploadProgress } = {}) {
+  const response = await apiClient.post('/clothing', formData, {
+    onUploadProgress,
+  });
+  return response.data?.data ?? null;
+}
+
+export async function updateClothingItem(clothingId, payload, { onUploadProgress } = {}) {
+  const response = await apiClient.patch(`/clothing/${clothingId}`, payload, {
+    onUploadProgress,
+  });
+  return response.data?.data ?? null;
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ErrorState } from '../components/ui/ErrorState.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
 import { useOutfitDetail, useUpdateOutfit } from '../features/outfits/useOutfits.js';
@@ -15,6 +15,7 @@ import { useStudioWardrobe } from '../features/studio/useStudioWardrobe.js';
 
 export function EditOutfitPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { showToast } = useToast();
   const updateMutation = useUpdateOutfit();
   const { data: outfit, isLoading, isError, error, refetch } = useOutfitDetail(id);
@@ -107,6 +108,7 @@ export function EditOutfitPage() {
       showToast({
         message: `Updated "${updated?.name || editor.metadata.name.trim()}".`,
       });
+      navigate('/lookbook');
     } catch (err) {
       const mapped = mapOutfitApiError(err);
       editor.setSubmitError(mapped.message);

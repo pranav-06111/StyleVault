@@ -55,9 +55,7 @@ export function OutfitStudioPage() {
         message: `Saved "${created?.name || editor.metadata.name.trim()}" to your lookbook.`,
       });
 
-      if (created?.id) {
-        navigate(`/studio/${created.id}/edit`, { replace: true });
-      }
+      navigate('/lookbook');
     } catch (err) {
       const mapped = mapOutfitApiError(err);
       editor.setSubmitError(mapped.message);

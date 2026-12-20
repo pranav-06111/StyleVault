@@ -29,7 +29,7 @@ export function useOutfitsList(filters) {
   });
 }
 
-export function useOutfitDetail(outfitId) {
+export function useOutfitDetail(outfitId, initialData = null) {
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const userId = user?.id ?? null;
 
@@ -37,6 +37,7 @@ export function useOutfitDetail(outfitId) {
     queryKey: getOutfitDetailQueryKey(userId, outfitId),
     queryFn: ({ signal }) => fetchOutfitById(outfitId, { signal }),
     enabled: Boolean(!isAuthLoading && isAuthenticated && userId && outfitId),
+    initialData: initialData || undefined,
     staleTime: 30_000,
   });
 }
@@ -95,6 +96,60 @@ export function useDeleteOutfit() {
       if (!userId) return;
       queryClient.removeQueries({ queryKey: getOutfitDetailQueryKey(userId, outfitId) });
       queryClient.invalidateQueries({ queryKey: ['outfits', userId] });
+      queryClient.invalidateQueries({ queryKey: getDashboardQueryKey(userId) });
+    },
+  });
+}
+
+export function useToggleOutfitFavourite() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const userId = user?.id ?? null;
+
+  return useMutation({
+    mutationFn: ({ id, isFavourite }) => updateOutfit(id, { isFavourite }),
+    onMutate: async ({ id, isFavourite }) => {
+      if (!userId) return {};
+      await queryClient.cancelQueries({ queryKey: ['outfits', userId] });
+
+      const previousLists = queryClient.getQueriesData({ queryKey: ['outfits', userId] });
+      const previousDetail = queryClient.getQueryData(getOutfitDetailQueryKey(userId, id));
+
+      for (const [key, data] of previousLists) {
+        if (!data?.outfits) continue;
+        queryClient.setQueryData(key, {
+          ...data,
+          outfits: data.outfits.map((outfit) =>
+            outfit.id === id ? { ...outfit, isFavourite } : outfit
+          ),
+        });
+      }
+
+      if (previousDetail) {
+        queryClient.setQueryData(getOutfitDetailQueryKey(userId, id), {
+          ...previousDetail,
+          isFavourite,
+        });
+      }
+
+      return { previousLists, previousDetail, id };
+    },
+    onError: (_err, _vars, context) => {
+      if (!userId || !context) return;
+      for (const [key, data] of context.previousLists || []) {
+        queryClient.setQueryData(key, data);
+      }
+      if (context.previousDetail) {
+        queryClient.setQueryData(
+          getOutfitDetailQueryKey(userId, context.id),
+          context.previousDetail
+        );
+      }
+    },
+    onSettled: (_data, _err, vars) => {
+      if (!userId) return;
+      queryClient.invalidateQueries({ queryKey: ['outfits', userId] });
+      queryClient.invalidateQueries({ queryKey: getOutfitDetailQueryKey(userId, vars.id) });
       queryClient.invalidateQueries({ queryKey: getDashboardQueryKey(userId) });
     },
   });

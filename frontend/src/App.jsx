@@ -8,6 +8,8 @@ import { EditClothingPage } from './pages/EditClothingPage.jsx';
 import { EditOutfitPage } from './pages/EditOutfitPage.jsx';
 import { LandingPage } from './pages/LandingPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
+import { LookbookPage } from './pages/LookbookPage.jsx';
+import { LookbookPreviewPage } from './pages/LookbookPreviewPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { OutfitStudioPage } from './pages/OutfitStudioPage.jsx';
 import { PlaceholderPage } from './pages/PlaceholderPage.jsx';
@@ -44,6 +46,9 @@ export default function App() {
         {import.meta.env.DEV ? (
           <Route path="/__studio-preview" element={<StudioPreviewPage />} />
         ) : null}
+        {import.meta.env.DEV ? (
+          <Route path="/__lookbook-preview" element={<LookbookPreviewPage />} />
+        ) : null}
 
         {/* Protected Routes */}
         <Route element={<ProtectedRoute />}>
@@ -53,16 +58,7 @@ export default function App() {
           <Route path="/wardrobe/:id/edit" element={<EditClothingPage />} />
           <Route path="/studio" element={<OutfitStudioPage />} />
           <Route path="/studio/:id/edit" element={<EditOutfitPage />} />
-          <Route
-            path="/lookbook"
-            element={
-              <PlaceholderPage
-                eyebrow="SAVED LOOKS"
-                title="PERSONAL LOOKBOOK"
-                description="Personal Lookbook will be implemented in Phase 9.7."
-              />
-            }
-          />
+          <Route path="/lookbook" element={<LookbookPage />} />
           <Route
             path="/settings"
             element={

@@ -33,6 +33,8 @@ export function LandingHero() {
             <img
               src={heroModelImg}
               alt="Full-body monochrome editorial fashion model wearing an oversized charcoal trench coat and wide-leg trousers"
+              fetchPriority="high"
+              decoding="async"
               className="h-[360px] sm:h-[520px] lg:h-[680px] w-auto object-contain"
             />
           </div>

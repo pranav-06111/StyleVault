@@ -41,6 +41,8 @@ export function FeatureShowcaseStrip() {
               <img
                 src={block.image}
                 alt={block.alt}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover transition-transform duration-surface-enter group-hover:scale-105"
               />
             </div>

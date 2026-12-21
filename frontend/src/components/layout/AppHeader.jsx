@@ -30,12 +30,20 @@ export function AppHeader() {
   const { isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const leftLinks = isAuthenticated ? AUTH_NAV_LINKS : PUBLIC_NAV_LINKS;
 
   async function handleLogout() {
-    await logout();
-    navigate('/login', { replace: true });
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    setMobileOpen(false);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } finally {
+      setIsLoggingOut(false);
+    }
   }
 
   return (
@@ -75,16 +83,23 @@ export function AppHeader() {
         <div className="flex items-center justify-end gap-gutter-md lg:gap-gutter-lg">
           {isAuthenticated ? (
             <>
-              <NavLink to="/wardrobe?favourite=true" className={navLinkClass}>
+              <NavLink
+                to="/wardrobe?favourite=true"
+                className={(props) => cn('hidden sm:inline-block', navLinkClass(props))}
+              >
                 SAVED
               </NavLink>
-              <NavLink to="/settings" className={navLinkClass}>
+              <NavLink
+                to="/settings"
+                className={(props) => cn('hidden sm:inline-block', navLinkClass(props))}
+              >
                 SETTINGS
               </NavLink>
               <button
                 type="button"
+                disabled={isLoggingOut}
                 onClick={handleLogout}
-                className="font-label text-label-sm uppercase tracking-widest text-secondary-text hover:text-primary-text transition-colors duration-state-change whitespace-nowrap"
+                className="font-label text-label-sm uppercase tracking-widest text-secondary-text hover:text-primary-text transition-colors duration-state-change whitespace-nowrap disabled:opacity-50"
               >
                 SIGN OUT
               </button>
@@ -122,7 +137,24 @@ export function AppHeader() {
               {item.label}
             </NavLink>
           ))}
-          {!isAuthenticated ? (
+          {isAuthenticated ? (
+            <>
+              <NavLink
+                to="/wardrobe?favourite=true"
+                className={navLinkClass}
+                onClick={() => setMobileOpen(false)}
+              >
+                SAVED
+              </NavLink>
+              <NavLink
+                to="/settings"
+                className={navLinkClass}
+                onClick={() => setMobileOpen(false)}
+              >
+                SETTINGS
+              </NavLink>
+            </>
+          ) : (
             <NavLink
               to="/register"
               className={navLinkClass}
@@ -130,7 +162,7 @@ export function AppHeader() {
             >
               CREATE ACCOUNT
             </NavLink>
-          ) : null}
+          )}
         </nav>
       ) : null}
     </header>

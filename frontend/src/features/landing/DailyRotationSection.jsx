@@ -66,6 +66,8 @@ export function DailyRotationSection({ pinnedIds, onTogglePin }) {
                   <img
                     src={garment.image}
                     alt={garment.alt}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover mix-blend-multiply transition-transform duration-surface-enter group-hover:scale-105"
                   />
                   <button

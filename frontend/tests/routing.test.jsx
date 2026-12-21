@@ -53,6 +53,6 @@ describe('Routing & Layout Foundation', () => {
     );
 
     renderAt('/non-existent-route');
-    expect(screen.getByRole('heading', { name: 'ARCHIVE ENTRY MISSING' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'ARCHIVE ENTRY MISSING' })).toBeInTheDocument();
   });
 });

@@ -27,6 +27,8 @@ export function EditorialCampaignSection() {
           <img
             src={campaignModelImg}
             alt="Monochrome editorial portrait of model in tailored overcoat and knitwear"
+            loading="lazy"
+            decoding="async"
             className="w-full h-full max-h-[480px] object-cover object-right brightness-110 contrast-115"
           />
         </div>

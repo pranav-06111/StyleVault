@@ -1,9 +1,9 @@
 # StyleVault
 
-StyleVault is a full-stack PERN (PostgreSQL, Express, React, Node.js) application.
+StyleVault is a full-stack PERN (PostgreSQL, Express, React, Node.js) digital wardrobe and personal styling application.
 
 ## Project Structure
 
-- `frontend/` — React client application
-- `backend/` — Node.js and Express API server
-- `docs/` — Project documentation and architecture notes
+- `frontend/` — React, Vite, Tailwind CSS, TanStack Query, and React Router client ([frontend/README.md](frontend/README.md))
+- `backend/` — Node.js, Express, Neon PostgreSQL, and Cloudinary API server ([backend/README.md](backend/README.md))
+- `docs/` — Architecture, API specification, UI/UX specs, [FRONTEND_VERIFICATION.md](docs/FRONTEND_VERIFICATION.md), and [DEPLOYMENT_CHECKLIST.md](docs/DEPLOYMENT_CHECKLIST.md)

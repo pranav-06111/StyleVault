@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { logoutUser } from '../features/auth/authService.js';
 import { apiClient } from '../services/apiClient.js';
@@ -10,6 +10,7 @@ export const AUTH_QUERY_KEY = ['auth', 'me'];
 
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
+  const isLoggingOutRef = useRef(false);
 
   const { data: user, isLoading, isError, refetch } = useQuery({
     queryKey: AUTH_QUERY_KEY,
@@ -35,6 +36,10 @@ export function AuthProvider({ children }) {
   );
 
   const clearAuthenticatedUser = useCallback(() => {
+    void queryClient.cancelQueries({ queryKey: AUTH_QUERY_KEY, exact: true });
+    void queryClient.cancelQueries({
+      predicate: (query) => query.queryKey[0] !== 'auth',
+    });
     queryClient.setQueryData(AUTH_QUERY_KEY, null);
     queryClient.removeQueries({
       predicate: (query) => query.queryKey[0] !== 'auth',
@@ -42,10 +47,13 @@ export function AuthProvider({ children }) {
   }, [queryClient]);
 
   const logout = useCallback(async () => {
+    if (isLoggingOutRef.current) return;
+    isLoggingOutRef.current = true;
     try {
       await logoutUser();
     } finally {
       clearAuthenticatedUser();
+      isLoggingOutRef.current = false;
     }
   }, [clearAuthenticatedUser]);
 

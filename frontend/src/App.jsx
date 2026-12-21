@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell.jsx';
 import { AddClothingPage } from './pages/AddClothingPage.jsx';
 import { ClothingEditorPreviewPage } from './pages/ClothingEditorPreviewPage.jsx';
@@ -12,7 +12,8 @@ import { LookbookPage } from './pages/LookbookPage.jsx';
 import { LookbookPreviewPage } from './pages/LookbookPreviewPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { OutfitStudioPage } from './pages/OutfitStudioPage.jsx';
-import { PlaceholderPage } from './pages/PlaceholderPage.jsx';
+import { ProfilePage } from './pages/ProfilePage.jsx';
+import { ProfilePreviewPage } from './pages/ProfilePreviewPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 import { ShowcasePage } from './pages/ShowcasePage.jsx';
 import { StudioPreviewPage } from './pages/StudioPreviewPage.jsx';
@@ -49,6 +50,9 @@ export default function App() {
         {import.meta.env.DEV ? (
           <Route path="/__lookbook-preview" element={<LookbookPreviewPage />} />
         ) : null}
+        {import.meta.env.DEV ? (
+          <Route path="/__profile-preview" element={<ProfilePreviewPage />} />
+        ) : null}
 
         {/* Protected Routes */}
         <Route element={<ProtectedRoute />}>
@@ -59,16 +63,8 @@ export default function App() {
           <Route path="/studio" element={<OutfitStudioPage />} />
           <Route path="/studio/:id/edit" element={<EditOutfitPage />} />
           <Route path="/lookbook" element={<LookbookPage />} />
-          <Route
-            path="/settings"
-            element={
-              <PlaceholderPage
-                eyebrow="ACCOUNT"
-                title="PROFILE & SETTINGS"
-                description="Profile & Settings will be implemented in Phase 9.8."
-              />
-            }
-          />
+          <Route path="/settings" element={<ProfilePage />} />
+          <Route path="/profile" element={<Navigate to="/settings" replace />} />
         </Route>
 
         {/* 404 */}

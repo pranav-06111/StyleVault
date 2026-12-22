@@ -29,6 +29,12 @@ describe('StyleVault API Foundation', () => {
     assert.ok(res.headers['x-content-type-options']);
   });
 
+  it('enables trust proxy in production for accurate rate-limit IP and HTTPS detection', () => {
+    const prodApp = createApp({ ...testConfig, isProduction: true });
+    assert.equal(prodApp.get('trust proxy'), 1);
+    assert.equal(app.get('trust proxy'), false);
+  });
+
   it('GET /api/v1/health returns 200 with database connected when DB check succeeds', async () => {
     const dbApp = createApp(testConfig);
     dbApp.locals.healthOverrides = {

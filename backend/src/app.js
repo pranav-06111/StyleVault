@@ -16,6 +16,9 @@ import { AppError } from './utils/AppError.js';
  */
 export function createApp(config = env, options = {}) {
   const app = express();
+  if (config.isProduction) {
+    app.set('trust proxy', 1);
+  }
   app.locals.config = config;
   if (options.dbPool) {
     app.locals.dbPool = options.dbPool;

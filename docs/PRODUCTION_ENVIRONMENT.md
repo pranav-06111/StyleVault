@@ -8,7 +8,7 @@ This document audits every environment variable used by `frontend/` (`import.met
 
 | Variable | Scope | Required in Prod | Default | Sensitivity |
 | --- | --- | --- | --- | --- |
-| `VITE_API_BASE_URL` | Public (bundled into JS) | Yes | `http://localhost:5000/api/v1` | Non-secret |
+| `VITE_API_BASE_URL` | Public (bundled into JS) | Yes | `http://localhost:5000/api/v1` (use `/api/v1` on Vercel same-origin proxy) | Non-secret |
 
 - **Critical Rule:** Never prefix database URLs, JWT secrets, or Cloudinary credentials with `VITE_`. Everything under `VITE_*` is embedded in client-side JavaScript.
 

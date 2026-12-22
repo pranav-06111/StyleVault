@@ -1,6 +1,6 @@
 # StyleVault Deployment Checklist (Phase 10 Preparation)
 
-This checklist covers all prerequisites for deploying StyleVault V1 (PostgreSQL on Neon, Node.js/Express API, React/Vite SPA, Cloudinary authenticated media).
+This checklist covers all prerequisites for deploying StyleVault V1 (PostgreSQL on Neon, Node.js/Express API on Render Free, React/Vite SPA on Vercel Hobby, Cloudinary authenticated media, and GitHub Actions cleanup). See [HOSTING_SELECTION.md](HOSTING_SELECTION.md), [DEPLOYMENT_ARCHITECTURE.md](DEPLOYMENT_ARCHITECTURE.md), and [FREE_TIER_LIMITS.md](FREE_TIER_LIMITS.md) for the approved ₹0/month hosting design.
 
 ---
 

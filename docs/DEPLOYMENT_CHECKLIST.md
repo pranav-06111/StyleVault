@@ -5,8 +5,10 @@ This checklist covers all prerequisites for deploying StyleVault V1 (PostgreSQL 
 ---
 
 ## 1. Hosting & Infrastructure Prerequisites
-- **Frontend:** Static hosting with SPA fallback (`/* -> /index.html` with HTTP 200) and HTTPS enabled.
-- **Backend:** Node.js 22+ / 24+ runtime with HTTPS termination and `app.set('trust proxy', 1)` (when behind a reverse proxy such as Render, Railway, Fly.io, or Nginx) so rate limiting and secure cookies work accurately.
+- **Frontend:** Static hosting with SPA fallback (`/* -> /index.html` with HTTP 200), HTTPS enabled, and **same-origin** `/api/v1` proxy/rewrite so `HttpOnly` auth cookies and the JS-readable `csrf_token` cookie work reliably without third-party cookie blocking.
+- **Backend:** Node.js 22+ / 24+ runtime with HTTPS termination and `app.set('trust proxy', 1)` enabled in production (`backend/src/app.js`). Validate `trust proxy = 1` against the actual hosting provider's proxy hop count during Phase 10.2.
+- **Private Access Gate:** Because V1 is for private personal use, restrict registration (`POST /api/v1/auth/register`) and app access via reverse-proxy auth, Cloudflare Access, IP allowlist, or disabling open registration post-setup (an unlisted URL alone is insufficient).
+- **Logging & Monitoring:** Configure production error logging, health check alerting, and uptime monitoring.
 - **Database:** Neon PostgreSQL production database with separate pooled (`DATABASE_URL`) and direct (`DIRECT_DATABASE_URL`) connection strings (`sslmode=verify-full` or `sslmode=require`). Keep production isolated from development and test Neon branches.
 - **Media Storage:** Cloudinary account configured for `authenticated` private image delivery (`private_download_url`).
 

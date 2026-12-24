@@ -56,13 +56,13 @@ export function formatClothingItem(
   };
 }
 
-async function safeDeleteWithCleanupQueue(publicId, reason, { pool, mediaService }) {
+async function safeDeleteWithCleanupQueue(publicId, reason, { pool, mediaService, config }) {
   if (!publicId) {
     return { deleted: false, queued: false };
   }
 
   try {
-    await mediaService.deleteGarmentImage(publicId);
+    await mediaService.deleteGarmentImage(publicId, { config });
     return { deleted: true, queued: false };
   } catch (err) {
     try {
@@ -292,7 +292,7 @@ export async function retryPendingMediaCleanups(
         continue;
       }
 
-      await deps.mediaService.deleteGarmentImage(entry.public_id);
+      await deps.mediaService.deleteGarmentImage(entry.public_id, { config: deps.config });
       await markMediaCleanupResolved(entry.id, deps.pool);
       resolved += 1;
     } catch (err) {

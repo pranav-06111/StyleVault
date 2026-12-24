@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "StyleVault REST API backend (PERN stack)",
   "type": "module",
+  "engines": {
+    "node": ">=22 <25"
+  },
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

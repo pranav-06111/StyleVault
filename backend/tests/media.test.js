@@ -173,14 +173,14 @@ describe('Media Service (Cloudinary Authenticated Upload, Signed URLs & Delete)'
 
     const result = await uploadGarmentImage(
       { buffer: VALID_PNG_BUFFER, userId: 'user-123' },
-      { client: mockClient }
+      { client: mockClient, config: { nodeEnv: 'test', cloudinaryAssetPrefix: 'stylevault/test' } }
     );
 
-    assert.equal(capturedOptions.folder, 'stylevault/users/user-123');
+    assert.equal(capturedOptions.folder, 'stylevault/test/users/user-123');
     assert.equal(capturedOptions.type, 'authenticated');
     assert.equal(capturedOptions.resource_type, 'image');
     assert.equal(capturedOptions.overwrite, false);
-    assert.ok(result.publicId.startsWith('stylevault/users/user-123/'));
+    assert.ok(result.publicId.startsWith('stylevault/test/users/user-123/'));
   });
 
   it('maps Cloudinary upload failures to 502 MEDIA_UPLOAD_FAILED', async () => {
@@ -243,9 +243,101 @@ describe('Media Service (Cloudinary Authenticated Upload, Signed URLs & Delete)'
       (err) => err instanceof AppError && err.statusCode === 400
     );
 
-    const del = await deleteGarmentImage('stylevault/users/u1/img1', { client: mockClient });
+    const del = await deleteGarmentImage('stylevault/test/users/u1/img1', {
+      client: mockClient,
+      config: { nodeEnv: 'test', cloudinaryAssetPrefix: 'stylevault/test' },
+    });
     assert.equal(del.result, 'ok');
     assert.equal(destroyArgs.opts.type, 'authenticated');
     assert.equal(destroyArgs.opts.invalidate, true);
+  });
+
+  it('enforces environment-specific Cloudinary asset namespaces and blocks cross-environment deletion', async () => {
+    let destroyCalled = false;
+    const guardClient = {
+      uploader: {
+        async destroy() {
+          destroyCalled = true;
+          return { result: 'ok' };
+        },
+      },
+    };
+
+    const prodConfig = { nodeEnv: 'production', cloudinaryAssetPrefix: 'stylevault/production' };
+    const devConfig = { nodeEnv: 'development', cloudinaryAssetPrefix: 'stylevault/development' };
+    const testConfig = { nodeEnv: 'test', cloudinaryAssetPrefix: 'stylevault/test' };
+
+    // Production rejects development, test, legacy, traversal, and partial-prefix spoofing
+    for (const badId of [
+      'stylevault/development/users/u1/a',
+      'stylevault/test/users/u1/a',
+      'stylevault/users/u1/legacy',
+      'stylevault/production-spoof/users/u1/a',
+      'stylevault/production/../development/u1/a',
+      '',
+    ]) {
+      if (badId) {
+        await assert.rejects(
+          () => deleteGarmentImage(badId, { client: guardClient, config: prodConfig }),
+          (err) => err instanceof AppError && err.code === 'INVALID_MEDIA_NAMESPACE'
+        );
+      }
+    }
+    assert.equal(destroyCalled, false);
+
+    // Development allows development + legacy stylevault/users/, rejects production/test
+    await deleteGarmentImage('stylevault/development/users/u1/a', { client: guardClient, config: devConfig });
+    await deleteGarmentImage('stylevault/users/u1/legacy', { client: guardClient, config: devConfig });
+    assert.equal(destroyCalled, true);
+
+    await assert.rejects(
+      () => deleteGarmentImage('stylevault/production/users/u1/a', { client: guardClient, config: devConfig }),
+      (err) => err instanceof AppError && err.code === 'INVALID_MEDIA_NAMESPACE'
+    );
+    await assert.rejects(
+      () => deleteGarmentImage('stylevault/production/users/u1/a', { client: guardClient, config: testConfig }),
+      (err) => err instanceof AppError && err.code === 'INVALID_MEDIA_NAMESPACE'
+    );
+  });
+
+  it('rejects invalid CLOUDINARY_ASSET_PREFIX values in parseEnv and enforces defaults per NODE_ENV', async () => {
+    const { parseEnv } = await import('../src/config/env.js');
+    const prod = parseEnv({
+      NODE_ENV: 'production',
+      ALLOWED_ORIGINS: 'https://app.example.com',
+      DATABASE_URL: 'postgresql://u:p@host/db?sslmode=require',
+      DIRECT_DATABASE_URL: 'postgresql://u:p@host/db?sslmode=require',
+      JWT_ACCESS_SECRET: 'a'.repeat(32),
+      CLOUDINARY_CLOUD_NAME: 'demo',
+      CLOUDINARY_API_KEY: 'key',
+      CLOUDINARY_API_SECRET: 'secret',
+    });
+    assert.equal(prod.cloudinaryAssetPrefix, 'stylevault/production');
+
+    assert.throws(() =>
+      parseEnv({
+        NODE_ENV: 'test',
+        CLOUDINARY_ASSET_PREFIX: 'stylevault/../production',
+      })
+    );
+    assert.throws(() =>
+      parseEnv({
+        NODE_ENV: 'production',
+        ALLOWED_ORIGINS: 'https://app.example.com',
+        DATABASE_URL: 'postgresql://u:p@host/db?sslmode=require',
+        DIRECT_DATABASE_URL: 'postgresql://u:p@host/db?sslmode=require',
+        JWT_ACCESS_SECRET: 'a'.repeat(32),
+        CLOUDINARY_CLOUD_NAME: 'demo',
+        CLOUDINARY_API_KEY: 'key',
+        CLOUDINARY_API_SECRET: 'secret',
+        CLOUDINARY_ASSET_PREFIX: 'stylevault/development',
+      })
+    );
+    assert.throws(() =>
+      parseEnv({
+        NODE_ENV: 'test',
+        CLOUDINARY_ASSET_PREFIX: 'stylevault/production',
+      })
+    );
   });
 });

@@ -33,6 +33,13 @@ const envSchema = z
     JWT_AUDIENCE: z.string().trim().min(1).default('stylevault-client'),
     BCRYPT_COST: z.coerce.number().int().min(4).max(14).default(12),
     COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+    ALLOW_REGISTRATION: z
+      .enum(['true', 'false'])
+      .optional()
+      .transform((val) => (val === undefined ? undefined : val === 'true')),
+    TRUST_PROXY: z
+      .union([z.literal('false'), z.coerce.number().int().min(0).max(5)])
+      .optional(),
     AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3600000).default(900000),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(10),
     UPLOAD_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(5000).default(60),
@@ -167,6 +174,12 @@ export function parseEnv(rawEnv = process.env) {
     jwtAudience: parsed.data.JWT_AUDIENCE,
     bcryptCost: parsed.data.BCRYPT_COST,
     cookieSameSite: parsed.data.COOKIE_SAMESITE,
+    allowRegistration:
+      parsed.data.ALLOW_REGISTRATION ?? parsed.data.NODE_ENV !== 'production',
+    trustProxy:
+      parsed.data.TRUST_PROXY === 'false' || parsed.data.TRUST_PROXY === 0
+        ? false
+        : (parsed.data.TRUST_PROXY ?? (parsed.data.NODE_ENV === 'production' ? 1 : false)),
     authRateLimitWindowMs: parsed.data.AUTH_RATE_LIMIT_WINDOW_MS,
     authRateLimitMax: parsed.data.AUTH_RATE_LIMIT_MAX,
     uploadRateLimitMax: parsed.data.UPLOAD_RATE_LIMIT_MAX,

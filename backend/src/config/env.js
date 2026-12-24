@@ -39,6 +39,12 @@ const envSchema = z
     CLOUDINARY_CLOUD_NAME: z.string().trim().min(1).optional(),
     CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
     CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
+    CLOUDINARY_ASSET_PREFIX: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9][a-z0-9/_-]{1,63}$/, 'CLOUDINARY_ASSET_PREFIX must be a lowercase path prefix (e.g. stylevault/production).')
+      .refine((val) => !val.includes('..') && !val.includes('//') && !val.endsWith('/'), 'CLOUDINARY_ASSET_PREFIX cannot contain "..", "//", or a trailing slash.')
+      .optional(),
     MAX_IMAGE_SIZE_MB: z.coerce.number().int().min(1).max(20).default(5),
     CLOUDINARY_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
   })
@@ -78,6 +84,37 @@ const envSchema = z
           code: 'custom',
           path: ['CLOUDINARY_CLOUD_NAME'],
           message: 'CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET are required in development and production.',
+        });
+      }
+    }
+
+    if (data.CLOUDINARY_ASSET_PREFIX) {
+      const p = data.CLOUDINARY_ASSET_PREFIX;
+      if (data.NODE_ENV === 'production' && p !== 'stylevault/production' && !p.startsWith('stylevault/production/')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CLOUDINARY_ASSET_PREFIX'],
+          message: 'In production, CLOUDINARY_ASSET_PREFIX must be within stylevault/production.',
+        });
+      }
+      if (data.NODE_ENV === 'test' && p !== 'stylevault/test' && !p.startsWith('stylevault/test/')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CLOUDINARY_ASSET_PREFIX'],
+          message: 'In test mode, CLOUDINARY_ASSET_PREFIX must be within stylevault/test.',
+        });
+      }
+      if (
+        data.NODE_ENV === 'development' &&
+        (p === 'stylevault/production' ||
+          p.startsWith('stylevault/production/') ||
+          p === 'stylevault/test' ||
+          p.startsWith('stylevault/test/'))
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CLOUDINARY_ASSET_PREFIX'],
+          message: 'In development mode, CLOUDINARY_ASSET_PREFIX cannot target production or test namespaces.',
         });
       }
     }
@@ -136,6 +173,8 @@ export function parseEnv(rawEnv = process.env) {
     cloudinaryCloudName: parsed.data.CLOUDINARY_CLOUD_NAME ?? null,
     cloudinaryApiKey: parsed.data.CLOUDINARY_API_KEY ?? null,
     cloudinaryApiSecret: parsed.data.CLOUDINARY_API_SECRET ?? null,
+    cloudinaryAssetPrefix:
+      parsed.data.CLOUDINARY_ASSET_PREFIX ?? `stylevault/${parsed.data.NODE_ENV}`,
     maxImageSizeBytes: parsed.data.MAX_IMAGE_SIZE_MB * 1024 * 1024,
     cloudinarySignedUrlTtlSeconds: parsed.data.CLOUDINARY_SIGNED_URL_TTL_SECONDS,
     isProduction: parsed.data.NODE_ENV === 'production',

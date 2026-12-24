@@ -53,5 +53,5 @@ flowchart LR
 ## 4. Neon Isolation & Region Pairing
 
 - **3 Isolated Databases:** `development`, `test` (`TEST_DATABASE_URL`), and `production` (separate Neon project or dedicated production branch—never run tests against production).
-- **Latency Pairing:** Select matching AWS regions for Render Free and Neon Free—for example, **Ohio (`us-east-2`)**, **Oregon (`us-west-2`)**, **Frankfurt (`eu-central-1`)**, or **Singapore (`ap-southeast-1`)**.
-- **Cloudinary Isolation:** Use a separate Cloudinary cloud or distinct folder/environment for production vs. development/test.
+- **Latency Pairing:** Production Neon project `stylevault-production` is provisioned in **Singapore (`ap-southeast-1`)**; pair Render Free in **Singapore** (`region: singapore`) for minimal database latency.
+- **Cloudinary Isolation:** Shared Cloudinary Free product environment isolated via `CLOUDINARY_ASSET_PREFIX=stylevault/production` and server-side `assertValidDeletionNamespace`. See [PRODUCTION_DATABASE_SETUP.md](PRODUCTION_DATABASE_SETUP.md).

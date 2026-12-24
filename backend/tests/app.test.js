@@ -30,7 +30,7 @@ describe('StyleVault API Foundation', () => {
   });
 
   it('enables trust proxy in production for accurate rate-limit IP and HTTPS detection', () => {
-    const prodApp = createApp({ ...testConfig, isProduction: true });
+    const prodApp = createApp({ ...testConfig, isProduction: true, trustProxy: 1 });
     assert.equal(prodApp.get('trust proxy'), 1);
     assert.equal(app.get('trust proxy'), false);
   });

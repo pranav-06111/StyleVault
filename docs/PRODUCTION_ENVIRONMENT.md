@@ -25,6 +25,7 @@ This document audits every environment variable used by `frontend/` (`import.met
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud identifier | Private authenticated media storage. |
 | `CLOUDINARY_API_KEY` | Cloudinary API key | Backend-only secret. |
 | `CLOUDINARY_API_SECRET` | Cloudinary API secret | Backend-only secret; never expose to frontend or logs. |
+| `CLOUDINARY_ASSET_PREFIX` | Optional namespace prefix | Defaults to `stylevault/<NODE_ENV>` (`stylevault/production` in production). |
 
 ### Required in Production Only
 | Variable | Purpose | Default in Dev |

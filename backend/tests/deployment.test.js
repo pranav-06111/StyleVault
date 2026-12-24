@@ -42,6 +42,32 @@ describe('Production Deployment Safeguards (Phase 10.4)', () => {
     assert.throws(() => parseEnv({ ...baseProdEnv, TRUST_PROXY: '99' }));
   });
 
+  it('starts Express app with exact Render production runtime env (pooled DATABASE_URL only, no DIRECT_DATABASE_URL)', async () => {
+    const renderRuntimeEnv = {
+      NODE_ENV: 'production',
+      PORT: '10000',
+      DATABASE_URL: baseProdEnv.DATABASE_URL,
+      JWT_ACCESS_SECRET: baseProdEnv.JWT_ACCESS_SECRET,
+      CLOUDINARY_CLOUD_NAME: baseProdEnv.CLOUDINARY_CLOUD_NAME,
+      CLOUDINARY_API_KEY: baseProdEnv.CLOUDINARY_API_KEY,
+      CLOUDINARY_API_SECRET: baseProdEnv.CLOUDINARY_API_SECRET,
+      CLOUDINARY_ASSET_PREFIX: 'stylevault/production',
+      ALLOW_REGISTRATION: 'false',
+      TRUST_PROXY: '1',
+      COOKIE_SAMESITE: 'lax',
+      ALLOWED_ORIGINS: 'https://placeholder-vercel-app.vercel.app',
+    };
+
+    const config = parseEnv(renderRuntimeEnv);
+    assert.equal(config.directDatabaseUrl, null);
+    assert.equal(config.allowRegistration, false);
+    assert.equal(config.trustProxy, 1);
+
+    const app = createApp(config);
+    const res = await request(app).get('/api/v1/health');
+    assert.equal(res.status, 200);
+  });
+
   it('rejects POST /api/v1/auth/register with 403 REGISTRATION_DISABLED when allowRegistration is false', async () => {
     const prodConfig = parseEnv(baseProdEnv);
     const app = createApp(prodConfig);

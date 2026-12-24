@@ -4,7 +4,7 @@ services:
     name: stylevault-api
     runtime: node
     plan: free
-    region: ohio
+    region: singapore
     rootDir: backend
     buildCommand: npm ci
     startCommand: npm start

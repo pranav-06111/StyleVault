@@ -72,13 +72,6 @@ const envSchema = z
           message: 'DATABASE_URL is required in development and production.',
         });
       }
-      if (!data.DIRECT_DATABASE_URL) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['DIRECT_DATABASE_URL'],
-          message: 'DIRECT_DATABASE_URL is required in development and production.',
-        });
-      }
       if (!data.JWT_ACCESS_SECRET) {
         ctx.addIssue({
           code: 'custom',
@@ -197,3 +190,16 @@ export function parseEnv(rawEnv = process.env) {
 }
 
 export const env = parseEnv(process.env);
+
+/**
+ * Enforces that DIRECT_DATABASE_URL is configured for migration and DB-admin commands
+ * without requiring migration credentials on the Express runtime server.
+ */
+export function requireDirectDatabaseUrl(config = env) {
+  if (!config?.directDatabaseUrl) {
+    throw new Error(
+      'Invalid environment configuration: DIRECT_DATABASE_URL is required for database migrations.'
+    );
+  }
+  return config.directDatabaseUrl;
+}

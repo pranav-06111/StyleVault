@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPool } from '../config/db.js';
-import { env } from '../config/env.js';
+import { env, requireDirectDatabaseUrl } from '../config/env.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_MIGRATIONS_DIR = path.join(__dirname, 'migrations');
@@ -141,7 +141,8 @@ export async function runMigrations(pool, migrationsDir = DEFAULT_MIGRATIONS_DIR
 
 async function main() {
   const isStatusOnly = process.argv.includes('--status');
-  const pool = createPool(env.directDatabaseUrl, { max: 1, connectionTimeoutMillis: 15000 });
+  const directUrl = requireDirectDatabaseUrl(env);
+  const pool = createPool(directUrl, { max: 1, connectionTimeoutMillis: 15000 });
 
   try {
     if (isStatusOnly) {

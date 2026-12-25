@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "StyleVault REST API backend (PERN stack)",
   "type": "module",
+  "engines": {
+    "node": ">=22 <25"
+  },
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
@@ -10,6 +13,8 @@
     "migrate": "node src/db/migrate.js",
     "migrate:status": "node src/db/migrate.js --status",
     "worker:cleanup": "node src/workers/mediaCleanup.worker.js",
+    "owner:provision": "node src/scripts/provisionOwner.js",
+    "auth:verify-live": "node src/scripts/verifyLiveAuth.js",
     "test": "node --test tests/**/*.test.js"
   },
   "keywords": [

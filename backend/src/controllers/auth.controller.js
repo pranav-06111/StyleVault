@@ -7,6 +7,7 @@ import {
   refreshSession,
   registerUser,
 } from '../services/auth.service.js';
+import { AppError } from '../utils/AppError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import {
@@ -27,6 +28,9 @@ function getContext(req) {
 
 export const register = asyncHandler(async (req, res) => {
   const ctx = getContext(req);
+  if (!ctx.config.allowRegistration) {
+    throw new AppError(403, 'REGISTRATION_DISABLED', 'Public account registration is disabled.');
+  }
   const { user, tokens } = await registerUser(
     {
       name: req.body.name,

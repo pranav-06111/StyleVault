@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseEnv } from '../src/config/env.js';
+import { parseEnv, requireDirectDatabaseUrl } from '../src/config/env.js';
 
 const VALID_DB = 'postgresql://user:pass@localhost:5432/stylevault_dev';
 const VALID_JWT = 'a'.repeat(32);
@@ -65,14 +65,24 @@ describe('Environment Configuration (parseEnv)', () => {
     assert.equal(config.isProduction, true);
   });
 
-  it('throws if DATABASE_URL or DIRECT_DATABASE_URL is missing in development or production', () => {
+  it('throws if DATABASE_URL is missing in development or production, and requires DIRECT_DATABASE_URL only for migrations', () => {
     assert.throws(
       () => parseEnv({ NODE_ENV: 'development' }),
       /DATABASE_URL is required/
     );
+    const runtimeOnlyProd = parseEnv({
+      NODE_ENV: 'production',
+      ALLOWED_ORIGINS: 'https://app.stylevault.com',
+      DATABASE_URL: VALID_DB,
+      JWT_ACCESS_SECRET: 'a'.repeat(32),
+      CLOUDINARY_CLOUD_NAME: 'demo',
+      CLOUDINARY_API_KEY: 'key',
+      CLOUDINARY_API_SECRET: 'secret',
+    });
+    assert.equal(runtimeOnlyProd.directDatabaseUrl, null);
     assert.throws(
-      () => parseEnv({ NODE_ENV: 'development', DATABASE_URL: VALID_DB }),
-      /DIRECT_DATABASE_URL is required/
+      () => requireDirectDatabaseUrl(runtimeOnlyProd),
+      /DIRECT_DATABASE_URL is required for database migrations/
     );
   });
 

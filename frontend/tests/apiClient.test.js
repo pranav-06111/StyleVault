@@ -30,6 +30,13 @@ describe('API Client Configuration & Error Normalization', () => {
     expect(err.details).toHaveLength(1);
   });
 
+  it('supports relative same-origin /api/v1 baseURL for Vercel proxy without localhost', () => {
+    const client = createApiClient('/api/v1');
+    expect(client.defaults.baseURL).toBe('/api/v1');
+    expect(client.defaults.withCredentials).toBe(true);
+    expect(client.getUri({ url: '/auth/me' })).toBe('/api/v1/auth/me');
+  });
+
   it('normalizes network and timeout errors safely', () => {
     const timeoutErr = normalizeApiError({ code: 'ECONNABORTED', message: 'timeout' });
     expect(timeoutErr.code).toBe('REQUEST_TIMEOUT');

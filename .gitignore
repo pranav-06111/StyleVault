@@ -20,3 +20,6 @@ pnpm-debug.log*
 
 # Design exports (keep raw Stitch exports local)
 /design/stitch-export/
+
+# Hosting CLI metadata
+.vercel/

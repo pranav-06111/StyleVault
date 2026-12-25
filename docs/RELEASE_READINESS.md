@@ -14,6 +14,7 @@
 | **High (Hosting Condition)** | Cross-origin cookie & `csrf_token` visibility | `csrf_token` (`httpOnly: false`) is read by `apiClient.js` via `document.cookie`, and auth uses `HttpOnly` cookies. **Condition:** Deploy frontend and `/api/v1` under the **same origin** (or compatible same-site domain with reverse-proxy `/api/v1` rewrite) in Phase 10.2. |
 | **High (Access Condition)** | Public registration endpoint (`POST /api/v1/auth/register`) | V1 is for **private personal use**; an unlisted URL alone is insufficient. **Condition:** Gate registration/access during Phase 10.2 (e.g., Cloudflare Access / reverse-proxy auth gate, IP allowlist, or disabling registration after owner account creation). |
 | **Medium (Known V1 Limit)** | Access-token TTL window after revocation | Email/password changes revoke other sessions' refresh tokens in PostgreSQL; existing short-lived (`15m`) access tokens expire naturally rather than via an in-memory blocklist. |
+| **High (Resolved 2026-12-25)** | Previously exposed Cloudinary credentials | Rotated Cloudinary API key/secret in Cloudinary Dashboard, updated Render & local env files, and verified live upload/signed delivery/cleanup. |
 | **Low (Verified Clean)** | Secrets, XSS, SQLi, uploads, dependencies | Parameterized SQL (`pg`), `helmet()`, CORS allowlist, magic-byte + dimension/pixel upload validation, private authenticated Cloudinary assets with signed URLs, zero `npm audit` vulnerabilities, zero secrets in `frontend/dist`. |
 
 ---
